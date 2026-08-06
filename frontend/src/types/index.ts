@@ -1,0 +1,304 @@
+// ────────────────────────────────────────────────────────────────────────────
+// Enum-like const objects (utilisables comme valeurs ET types)
+// ────────────────────────────────────────────────────────────────────────────
+
+export const ROLES = {
+  ADMINISTRATEUR: 'administrateur',
+  GUICHETIER:     'guichetier',
+  VALIDATEUR:     'validateur',
+  SUPERVISEUR:    'superviseur',
+  APPELANT:       'appelant',
+} as const
+export type Role = (typeof ROLES)[keyof typeof ROLES]
+
+export const TYPE_SERVICES = {
+  CG_NOUVELLE:  'carte_grise_nouvelle',
+  CG_DUPLICATA: 'carte_grise_duplicata',
+  PERMIS_NEUF:  'permis_nouveau',
+  PERMIS_DUP:   'permis_duplicata',
+} as const
+export type TypeService = (typeof TYPE_SERVICES)[keyof typeof TYPE_SERVICES]
+
+export const STATUTS = {
+  EN_ATTENTE: 'en_attente',
+  VALIDE:     'valide',
+  REJETE:     'rejete',
+} as const
+export type StatutDossier = (typeof STATUTS)[keyof typeof STATUTS]
+
+export const CATEGORIES_PERMIS = ['A', 'A1', 'B', 'C', 'D', 'E', 'F', 'G'] as const
+export type CategoriePermis = (typeof CATEGORIES_PERMIS)[number]
+
+export const TYPES_REMISE = {
+  PROVISOIRE: 'provisoire',
+  DEFINITIF:  'definitif',
+} as const
+export type TypeRemise = (typeof TYPES_REMISE)[keyof typeof TYPES_REMISE]
+
+// ────────────────────────────────────────────────────────────────────────────
+// Entités (réponses API)
+// ────────────────────────────────────────────────────────────────────────────
+
+export interface Utilisateur {
+  id:           number
+  nom:          string
+  prenom:       string | null
+  nom_complet:  string
+  email:        string
+  role:         Role
+  role_libelle: string
+  guichet_id:   number | null
+  guichet?:     Guichet
+  actif:        boolean
+  created_at:   string
+}
+
+export interface Guichet {
+  id:      number
+  numero:  string
+  libelle: string
+  actif:   boolean
+}
+
+export interface Usager {
+  id:               number
+  nom:              string
+  prenom:           string | null
+  nom_complet:      string
+  date_naissance:   string | null   // 'YYYY-MM-DD'
+  lieu_naissance:   string | null
+  nationalite:      string | null
+  adresse:          string | null
+  telephone:        string | null
+  numero_cni:       string | null
+  profession:       string | null
+  created_at:       string
+  dossiers_count?:  number
+  dossiers?:        Dossier[]
+}
+
+export interface PermisCategorie {
+  id:             number
+  categorie:      CategoriePermis
+  description:    string
+  numero_permis:  string
+  date_obtention: string    // 'YYYY-MM-DD'
+  departement:    string
+}
+
+export interface Permis {
+  id:                   number
+  dossier_id:           number
+  ancien_numero_permis: string | null
+  motif_duplicata:      string | null
+  codification:         string | null
+  liste_categories:     string
+  categories:           PermisCategorie[]
+}
+
+export interface CarteGrise {
+  id:                        number
+  dossier_id:                number
+  genre:                     string | null
+  marque_vehicule:           string | null
+  type_vehicule:             string | null
+  numero_chassis:            string | null
+  source_energie:            string | null
+  puissance_admin:           string | null
+  places_assises:            number | null
+  annee_mise_circulation:    number | null
+  ancienne_immatriculation:  string | null
+  motif_duplicata:           string | null
+}
+
+export interface Validation {
+  id:              number
+  dossier_id:      number
+  decision:        'valide' | 'rejete'
+  decision_label:  string
+  est_valide:      boolean
+  commentaire:     string | null
+  date_validation: string
+  superviseur?:    Utilisateur
+}
+
+export interface Remise {
+  id:                   number
+  dossier_id:           number
+  type_remise:          TypeRemise
+  type_remise_label:    string
+  est_definitif:        boolean
+  reference_document:   string | null
+  observations:         string | null
+  nom_recepteur:        string | null
+  telephone_recepteur:  string | null
+  date_remise:          string
+  agent?:               Utilisateur
+}
+
+export interface Reouverture {
+  id:                number
+  dossier_id:        number
+  raison:            string
+  preuve_image_url:  string | null
+  date_reouverture:  string
+  superviseur?:      Utilisateur
+}
+
+export interface Dossier {
+  id:                   number
+  numero_dossier:       string
+  type_service:         TypeService
+  type_service_label:   string
+  statut:               StatutDossier
+  statut_label:         string
+  motif_rejet:          string | null
+  est_permis:           boolean
+  est_carte_grise:      boolean
+  date_soumission:      string
+  created_at:           string
+  // Relations (conditionnelles)
+  usager?:                Usager
+  guichet?:               Guichet
+  agent?:                 Utilisateur
+  validation?:            Validation
+  remise_provisoire?:     Remise
+  remise_definitive?:     Remise
+  carteGrise?:            CarteGrise
+  permis?:                Permis
+  derniereReouverture?:   Reouverture
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Réponses API génériques
+// ────────────────────────────────────────────────────────────────────────────
+
+export interface PaginatedResponse<T> {
+  data:          T[]
+  current_page:  number
+  last_page:     number
+  per_page:      number
+  total:         number
+  from:          number | null
+  to:            number | null
+}
+
+export interface AuthResponse {
+  message:     string
+  token:       string
+  token_type:  string
+  expires_in:  number
+  utilisateur: Utilisateur
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Payloads (requêtes → API)
+// ────────────────────────────────────────────────────────────────────────────
+
+export interface StoreUsagerPayload {
+  nom:              string
+  prenom?:          string | null
+  date_naissance?:  string
+  lieu_naissance?:  string
+  nationalite?:     string
+  adresse?:         string
+  telephone?:       string
+  numero_cni?:      string
+  profession?:      string
+}
+export type UpdateUsagerPayload = Partial<StoreUsagerPayload>
+
+export interface CarteGrisePayload {
+  genre?:                    string
+  marque_vehicule?:          string
+  type_vehicule?:            string
+  numero_chassis?:           string
+  source_energie?:           string
+  puissance_admin?:          string
+  places_assises?:           number
+  annee_mise_circulation?:   number
+  ancienne_immatriculation?: string
+  motif_duplicata?:          string
+}
+
+export interface PermisCategoriePayload {
+  categorie:      CategoriePermis
+  numero_permis:  string
+  date_obtention: string
+  departement:    string
+}
+
+export interface PermisPayload {
+  ancien_numero_permis?: string
+  motif_duplicata?:      string
+  categories:            PermisCategoriePayload[]
+}
+
+export interface StoreDossierPayload {
+  usager_id:    number
+  guichet_id:   number
+  type_service: TypeService
+  carte_grise?: CarteGrisePayload
+  permis?:      PermisPayload
+}
+
+export interface ValidateDossierPayload {
+  decision:    'valide' | 'rejete'
+  commentaire?: string
+}
+
+export interface RemisePayload {
+  type_remise:          TypeRemise
+  reference_document?:  string
+  observations?:        string
+  nom_recepteur?:       string
+  telephone_recepteur?: string
+}
+
+export interface StoreUtilisateurPayload {
+  nom:        string
+  prenom?:    string | null
+  email:      string
+  password:   string
+  role:       'guichetier' | 'validateur' | 'superviseur' | 'appelant'
+  guichet_id: number
+}
+
+export type UpdateUtilisateurPayload = Partial<Omit<StoreUtilisateurPayload, 'role'> & { role: Role; actif: boolean }>
+
+// ────────────────────────────────────────────────────────────────────────────
+// Filtres de liste
+// ────────────────────────────────────────────────────────────────────────────
+
+export interface DossierFilters {
+  page?:         number
+  per_page?:     number
+  search?:       string
+  statut?:       StatutDossier | ''
+  type_service?: TypeService | ''
+  guichet_id?:   number | ''
+  date_debut?:   string
+  date_fin?:     string
+  sort_by?:      'date_soumission' | 'numero_dossier' | 'statut'
+  sort_dir?:     'asc' | 'desc'
+}
+
+export interface UsagerFilters {
+  page?:     number
+  per_page?: number
+  search?:   string
+  sort_by?:  string
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Stats dashboard
+// ────────────────────────────────────────────────────────────────────────────
+
+export interface DashboardStats {
+  total_dossiers: number
+  en_attente:     number
+  valides:        number
+  rejetes:        number
+  total_usagers:  number
+  remises:        number
+}

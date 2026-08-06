@@ -1,0 +1,175 @@
+import axios, {
+  type AxiosInstance,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { useAuthStore } from "@/store/authStore";
+
+// ────────────────────────────────────────────────────────────────────────────
+// Instance Axios
+// ────────────────────────────────────────────────────────────────────────────
+
+const api: AxiosInstance = axios.create({
+  baseURL: "",
+  headers: {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  },
+  timeout: 30_000,
+});
+
+// ── Intercepteur requête : injecte le Bearer token ────────────────────────
+api.interceptors.request.use(
+  (config: InternalAxiosRequestConfig) => {
+    const token = useAuthStore.getState().token;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error),
+);
+
+// ── Intercepteur réponse : gestion 401 centralisée ────────────────────────
+api.interceptors.response.use(
+  (response: AxiosResponse) => response,
+  (error) => {
+    const isLoginRoute = error.config?.url?.includes('/api/auth/login')
+    if (error.response?.status === 401 && !isLoginRoute) {
+      useAuthStore.getState().clearAuth();
+      // Redirection vers /login si on est côté client
+      if (typeof window !== "undefined") {
+        window.location.replace("/login");
+      }
+    }
+    return Promise.reject(error);
+  },
+);
+
+export default api;
+
+// ────────────────────────────────────────────────────────────────────────────
+// Helpers typés — chaque endpoint exposé comme fonction nommée
+// ────────────────────────────────────────────────────────────────────────────
+
+import type {
+  AuthResponse,
+  Dossier,
+  DossierFilters,
+  PaginatedResponse,
+  StoreDossierPayload,
+  Usager,
+  StoreUsagerPayload,
+  UpdateUsagerPayload,
+  ValidateDossierPayload,
+  RemisePayload,
+  Guichet,
+  Utilisateur,
+  StoreUtilisateurPayload,
+  UpdateUtilisateurPayload,
+} from "@/types";
+
+// ── Auth ──────────────────────────────────────────────────────────────────
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    api.post<AuthResponse>("/api/auth/login", { email, password }),
+
+  logout: () => api.post("/api/auth/logout"),
+
+  me: () => api.get("/api/auth/me"),
+};
+
+// ── Guichets ──────────────────────────────────────────────────────────────
+
+export const guichetsApi = {
+  list: () => api.get<{ data: Guichet[] }>("/api/guichets"),
+};
+
+// ── Usagers ───────────────────────────────────────────────────────────────
+
+export const usagersApi = {
+  list: (params?: Record<string, unknown>) =>
+    api.get<PaginatedResponse<Usager>>("/api/usagers", { params }),
+
+  get: (id: number) => api.get<{ data: Usager }>(`/api/usagers/${id}`),
+
+  create: (payload: StoreUsagerPayload) =>
+    api.post<{ message: string; data: Usager }>("/api/usagers", payload),
+
+  update: (id: number, payload: UpdateUsagerPayload) =>
+    api.put<{ message: string; data: Usager }>(`/api/usagers/${id}`, payload),
+};
+
+// ── Dossiers ──────────────────────────────────────────────────────────────
+
+export const dossiersApi = {
+  list: (params?: DossierFilters) =>
+    api.get<PaginatedResponse<Dossier>>("/api/dossiers", {
+      params: params as Record<string, unknown>,
+    }),
+
+  get: (id: number) => api.get<{ data: Dossier }>(`/api/dossiers/${id}`),
+
+  create: (payload: StoreDossierPayload) =>
+    api.post<{ message: string; data: Dossier }>("/api/dossiers", payload),
+
+  valider: (id: number, payload: ValidateDossierPayload) =>
+    api.post<{ message: string; data: unknown }>(
+      `/api/dossiers/${id}/valider`,
+      payload,
+    ),
+
+  remise: (id: number, payload: RemisePayload) =>
+    api.post<{ message: string; data: unknown }>(
+      `/api/dossiers/${id}/remise`,
+      payload,
+    ),
+
+  reouverture: (id: number, formData: FormData) =>
+    api.post<{ message: string }>(`/api/dossiers/${id}/reouverture`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+
+  appeler: (id: number) =>
+    api.post<{ message: string }>(`/api/dossiers/${id}/appeler`),
+
+  /** Télécharge le PDF — renvoie un Blob */
+  pdf: async (id: number, numeroDossier: string) => {
+    const response = await api.get(`/api/dossiers/${id}/pdf`, {
+      responseType: "blob",
+    });
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `DGTT-${numeroDossier}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+};
+
+// ── Admin : gestion des utilisateurs ─────────────────────────────────────
+
+export const adminApi = {
+  list: (params?: Record<string, unknown>) =>
+    api.get<PaginatedResponse<Utilisateur>>("/api/admin/utilisateurs", {
+      params,
+    }),
+
+  create: (payload: StoreUtilisateurPayload) =>
+    api.post<{ message: string; data: Utilisateur }>(
+      "/api/admin/utilisateurs",
+      payload,
+    ),
+
+  update: (id: number, payload: UpdateUtilisateurPayload) =>
+    api.put<{ message: string; data: Utilisateur }>(
+      `/api/admin/utilisateurs/${id}`,
+      payload,
+    ),
+
+  destroy: (id: number) =>
+    api.delete<{ message: string }>(`/api/admin/utilisateurs/${id}`),
+};

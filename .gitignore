@@ -1,0 +1,16 @@
+# Node.js / Next.js
+node_modules/
+.next/
+out/
+
+# Laravel
+vendor/
+storage/
+.env
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
