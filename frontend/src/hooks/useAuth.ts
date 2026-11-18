@@ -13,6 +13,7 @@ export function useAuth() {
     user, token, setAuth, clearAuth,
     isAdministrateur, isGuichetier, isValidateur, isSuperviseur,
     peutValider, peutImprimerPdf, peutReouvrir,
+    peutCreerDossier, peutGererRemises, peutConsulterRapports, peutChoisirGuichet,
     isAuthenticated,
   } = useAuthStore()
 
@@ -51,6 +52,10 @@ export function useAuth() {
     peutValider:      peutValider(),
     peutImprimerPdf:  peutImprimerPdf(),
     peutReouvrir:     peutReouvrir(),
+    peutCreerDossier: peutCreerDossier(),
+    peutGererRemises: peutGererRemises(),
+    peutConsulterRapports: peutConsulterRapports(),
+    peutChoisirGuichet:    peutChoisirGuichet(),
     isAuthenticated:  isAuthenticated(),
   }
 }

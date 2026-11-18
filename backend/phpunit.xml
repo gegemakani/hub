@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true">
+    <testsuites>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <!--
+            ⚠ Les tests utilisent une base DÉDIÉE (suffixe _testing obligatoire,
+            contrôlé par tests/TestCase.php). Chaque test s'exécute dans une
+            transaction annulée à la fin : aucune donnée n'est conservée.
+            Préparation (une fois) :
+              createdb dgtt_hub_testing
+              DB_DATABASE=dgtt_hub_testing php artisan migrate
+        -->
+        <env name="APP_ENV" value="testing" force="true"/>
+        <env name="DB_DATABASE" value="dgtt_hub_testing" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="LOG_CHANNEL" value="null" force="true"/>
+        <env name="BCRYPT_ROUNDS" value="4" force="true"/>
+    </php>
+</phpunit>

@@ -19,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // ── Protection de la base de production (V1.1) ────────────────────
+        // Interdit en production : migrate:fresh, migrate:refresh, migrate:reset,
+        // migrate:rollback et db:wipe. Seul `migrate` (additif) reste autorisé.
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
         // ── Rate limiters ─────────────────────────────────────────────────
         RateLimiter::for('api', function ($request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());

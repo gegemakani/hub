@@ -10,7 +10,7 @@ import {
   UserCog, Plus, Search, CheckCircle, XCircle,
   ChevronLeft, ChevronRight, Pencil, Trash2,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, lirePagination } from '@/lib/utils'
 import type { Utilisateur } from '@/types'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -50,8 +50,8 @@ export default function UtilisateursPage() {
         role:   roleFilter || undefined,
       })
       setUtilisateurs(data.data)
-      setLastPage(data.last_page)
-      setTotal(data.total)
+      setLastPage(lirePagination(data).lastPage)
+      setTotal(lirePagination(data).total)
     } finally {
       setLoading(false)
     }

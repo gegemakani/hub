@@ -18,9 +18,13 @@ interface AuthState {
   isValidateur:     () => boolean
   isSuperviseur:    () => boolean
   isAppelant:       () => boolean
-  peutValider:      () => boolean   // validateur + superviseur
-  peutImprimerPdf:  () => boolean   // superviseur uniquement
+  peutValider:      () => boolean   // validateur + superviseur + administrateur
+  peutImprimerPdf:  () => boolean   // superviseur + administrateur
   peutReouvrir:     () => boolean   // superviseur uniquement
+  peutCreerDossier: () => boolean   // guichetier + superviseur + administrateur
+  peutGererRemises: () => boolean   // superviseur + administrateur
+  peutConsulterRapports: () => boolean // superviseur + administrateur
+  peutChoisirGuichet:    () => boolean // superviseur + administrateur
   isAuthenticated:  () => boolean
 }
 
@@ -67,11 +71,27 @@ export const useAuthStore = create<AuthState>()(
       },
       peutValider:      () => {
         const role = String(get().user?.role ?? '').trim().toLowerCase()
-        return ['validateur', 'superviseur'].includes(role)
+        return ['validateur', 'superviseur', 'administrateur'].includes(role)
       },
       peutImprimerPdf:  () => {
         const role = String(get().user?.role ?? '').trim().toLowerCase()
-        return role === 'superviseur'
+        return ['superviseur', 'administrateur'].includes(role)
+      },
+      peutCreerDossier: () => {
+        const role = String(get().user?.role ?? '').trim().toLowerCase()
+        return ['guichetier', 'superviseur', 'administrateur'].includes(role)
+      },
+      peutGererRemises: () => {
+        const role = String(get().user?.role ?? '').trim().toLowerCase()
+        return ['superviseur', 'administrateur'].includes(role)
+      },
+      peutConsulterRapports: () => {
+        const role = String(get().user?.role ?? '').trim().toLowerCase()
+        return ['superviseur', 'administrateur'].includes(role)
+      },
+      peutChoisirGuichet: () => {
+        const role = String(get().user?.role ?? '').trim().toLowerCase()
+        return ['superviseur', 'administrateur'].includes(role)
       },
       peutReouvrir:     () => {
         const role = String(get().user?.role ?? '').trim().toLowerCase()

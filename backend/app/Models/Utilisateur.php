@@ -63,16 +63,46 @@ class Utilisateur extends Authenticatable
     public function isSuperviseur(): bool    { return $this->normalizedRole() === 'superviseur'; }
     public function isAppelant(): bool       { return $this->normalizedRole() === 'appelant'; }
 
-    /** Peut valider / rejeter des dossiers */
+    /** Peut valider / rejeter / modifier des dossiers */
     public function peutValider(): bool
     {
-        return in_array($this->normalizedRole(), ['validateur', 'superviseur']);
+        return in_array($this->normalizedRole(), ['validateur', 'superviseur', 'administrateur']);
     }
 
-    /** Peut imprimer le PDF (superviseur uniquement) */
+    /** Peut imprimer les titres (superviseur et administrateur) */
     public function peutImprimerPdf(): bool
     {
-        return $this->normalizedRole() === 'superviseur';
+        return in_array($this->normalizedRole(), ['superviseur', 'administrateur']);
+    }
+
+    /** Peut créer un dossier (enrôlement au guichet) */
+    public function peutCreerDossier(): bool
+    {
+        return in_array($this->normalizedRole(), ['guichetier', 'superviseur', 'administrateur']);
+    }
+
+    /** Peut modifier un dossier quel que soit son statut */
+    public function peutModifierToutStatut(): bool
+    {
+        return in_array($this->normalizedRole(), ['superviseur', 'administrateur']);
+    }
+
+    /** Peut enregistrer les remises provisoires et définitives */
+    public function peutGererRemises(): bool
+    {
+        return in_array($this->normalizedRole(), ['superviseur', 'administrateur']);
+    }
+
+    /** Peut consulter les rapports d'activité */
+    public function peutConsulterRapports(): bool
+    {
+        return in_array($this->normalizedRole(), ['superviseur', 'administrateur']);
+    }
+
+    /** Peut choisir librement le guichet (création de dossier, appel) */
+    public function peutChoisirGuichet(): bool
+    {
+        return in_array($this->normalizedRole(), ['superviseur', 'administrateur']);
     }
 
     /** Peut réouvrir un dossier rejeté (superviseur uniquement) */

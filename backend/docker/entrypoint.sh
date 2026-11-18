@@ -9,10 +9,20 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-echo "==> Exécution des migrations…"
-php artisan migrate --force
+# V1.1 : migrations ADDITIVES uniquement. migrate:fresh, migrate:refresh,
+# migrate:reset, migrate:rollback et db:wipe sont interdits en production
+# (AppServiceProvider). AUTO_MIGRATE=false permet de lancer les migrations
+# manuellement après sauvegarde (php artisan migrate --force).
+if [ "${AUTO_MIGRATE:-true}" = "true" ]; then
+  echo "==> Migrations en attente :"
+  php artisan migrate:status --pending --no-ansi || true
+  echo "==> Exécution des migrations (additives)…"
+  php artisan migrate --force
+else
+  echo "==> AUTO_MIGRATE=false : migrations NON exécutées automatiquement."
+fi
 
-echo "==> Initialisation des données de base…"
+echo "==> Initialisation des données de base (idempotente)…"
 php artisan db:seed --force
 
 echo "==> Démarrage PHP-FPM…"

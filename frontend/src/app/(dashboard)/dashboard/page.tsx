@@ -65,7 +65,9 @@ export default function DashboardPage() {
           Bonjour, {user?.prenom} 👋
         </h1>
         <p className="text-gray-500 text-sm mt-1">
-          {user?.role === 'superviseur' ? 'Tableau de bord Superviseur' : 'Tableau de bord Agent Guichet'}
+          {user?.role === 'administrateur'
+            ? 'Tableau de bord Administrateur'
+            : user?.role === 'superviseur' ? 'Tableau de bord Superviseur' : 'Tableau de bord Agent Guichet'}
           {' '}— {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
       </div>

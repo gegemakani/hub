@@ -29,7 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Alias de middleware disponibles dans les routes
         $middleware->alias([
-            'role' => CheckRole::class,
+            'role'        => CheckRole::class,
+            'audit.admin' => \App\Http\Middleware\JournaliserActionsAdministrateur::class,
         ]);
 
         // Force les réponses JSON pour toutes les requêtes API

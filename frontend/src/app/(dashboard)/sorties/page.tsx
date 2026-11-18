@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { lirePagination } from '@/lib/utils'
 import toast from 'react-hot-toast'
 import api from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
@@ -124,7 +125,7 @@ function formatDate(iso?: string | null) {
 type Pending = { dossier: Dossier; type: 'provisoire' | 'definitif' }
 
 export default function SortiesPage() {
-  const { isSuperviseur } = useAuth()
+  const { peutGererRemises } = useAuth()
   const [dossiers, setDossiers]     = useState<Dossier[]>([])
   const [loading, setLoading]       = useState(true)
   const [page, setPage]             = useState(1)
@@ -139,7 +140,7 @@ export default function SortiesPage() {
         params: { statut: 'valide', per_page: 20, page: p, sort_by: 'date_soumission', sort_dir: 'desc' },
       })
       setDossiers(data.data)
-      setLastPage(data.last_page)
+      setLastPage(lirePagination(data).lastPage)
       setPage(p)
     } catch {
       toast.error('Impossible de charger les dossiers.')
@@ -184,9 +185,9 @@ export default function SortiesPage() {
     }
   }
 
-  if (!isSuperviseur) return (
+  if (!peutGererRemises) return (
     <div className="flex items-center justify-center h-64">
-      <p className="text-gray-500 text-sm">Accès réservé au superviseur.</p>
+      <p className="text-gray-500 text-sm">Accès réservé au superviseur et à l&apos;administrateur.</p>
     </div>
   )
 

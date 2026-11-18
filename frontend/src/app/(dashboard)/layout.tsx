@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth'
 import {
   LayoutDashboard, FolderOpen, LogOut, Truck,
   ClipboardCheck, ChevronRight, UserCog, PackageCheck, BarChart3, PhoneCall,
+  PieChart, Store, ScrollText,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/components/NotificationBell'
@@ -16,36 +17,54 @@ const navItems = [
     href: '/dashboard',
     label: 'Tableau de bord',
     icon: LayoutDashboard,
-    roles: ['guichetier', 'validateur', 'superviseur'],
+    roles: ['guichetier', 'validateur', 'superviseur', 'administrateur'],
   },
   {
     href: '/dossiers',
     label: 'Dossiers',
     icon: FolderOpen,
-    roles: ['guichetier', 'validateur', 'superviseur'],
+    roles: ['guichetier', 'validateur', 'superviseur', 'administrateur'],
   },
   {
     href: '/validations',
     label: 'Validations',
     icon: ClipboardCheck,
-    roles: ['validateur', 'superviseur'],
+    roles: ['validateur', 'superviseur', 'administrateur'],
   },
   {
     href: '/sorties',
     label: 'Sorties',
     icon: PackageCheck,
-    roles: ['superviseur'],
+    roles: ['superviseur', 'administrateur'],
   },
   {
     href: '/rapport',
     label: 'Rapport',
     icon: BarChart3,
-    roles: ['superviseur'],
+    roles: ['superviseur', 'administrateur'],
+  },
+  {
+    href: '/admin/statistiques',
+    label: 'Statistiques & BI',
+    icon: PieChart,
+    roles: ['administrateur'],
   },
   {
     href: '/admin/utilisateurs',
     label: 'Utilisateurs',
     icon: UserCog,
+    roles: ['administrateur'],
+  },
+  {
+    href: '/admin/guichets',
+    label: 'Guichets',
+    icon: Store,
+    roles: ['administrateur'],
+  },
+  {
+    href: '/admin/journal',
+    label: "Journal d'audit",
+    icon: ScrollText,
     roles: ['administrateur'],
   },
   {
@@ -76,10 +95,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.replace('/login')
       return
     }
-    // Redirect admin away from non-admin pages (sauf /appel)
-    if (role === 'administrateur' && !pathname.startsWith('/admin') && pathname !== '/appel') {
-      router.replace('/admin/utilisateurs')
-    }
+    // V1.1 : l'administrateur a accès à tous les écrans métier (plus de redirection).
     // Redirect appelant to their dedicated page
     if (role === 'appelant' && pathname !== '/appel') {
       router.replace('/appel')

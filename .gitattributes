@@ -1,0 +1,5 @@
+# Scripts exécutés dans les conteneurs Linux : toujours en fin de ligne LF
+# (un CRLF casse l'entrypoint Docker : « /bin/sh^M: not found »)
+*.sh   text eol=lf
+*.conf text eol=lf
+*.ini  text eol=lf

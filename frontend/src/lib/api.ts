@@ -67,6 +67,11 @@ import type {
   Utilisateur,
   StoreUtilisateurPayload,
   UpdateUtilisateurPayload,
+  DoublonsResponse,
+  GuichetAdmin,
+  StatFiltres,
+  StatistiquesResponse,
+  JournalEntree,
 } from "@/types";
 
 // ── Auth ──────────────────────────────────────────────────────────────────
@@ -131,8 +136,15 @@ export const dossiersApi = {
       headers: { "Content-Type": "multipart/form-data" },
     }),
 
-  appeler: (id: number) =>
-    api.post<{ message: string }>(`/api/dossiers/${id}/appeler`),
+  appeler: (id: number, guichetId?: number) =>
+    api.post<{ message: string; temps_reel?: boolean }>(
+      `/api/dossiers/${id}/appeler`,
+      guichetId ? { guichet_id: guichetId } : {},
+    ),
+
+  /** V1.1 — doublons de permis (numéro + catégorie + département), historique complet */
+  doublons: (id: number) =>
+    api.get<DoublonsResponse>(`/api/dossiers/${id}/doublons`),
 
   /** Télécharge le PDF — renvoie un Blob */
   pdf: async (id: number, numeroDossier: string) => {
@@ -172,4 +184,62 @@ export const adminApi = {
 
   destroy: (id: number) =>
     api.delete<{ message: string }>(`/api/admin/utilisateurs/${id}`),
+};
+
+// ── File d'appel persistante (V1.1) ──────────────────────────────────────
+
+export const fileAppelApi = {
+  list: (params?: { search?: string; page?: number; per_page?: number }) =>
+    api.get<PaginatedResponse<Dossier>>("/api/file-appel", { params }),
+};
+
+// ── Admin : guichets (V1.1) ──────────────────────────────────────────────
+
+export const adminGuichetsApi = {
+  list: () => api.get<{ data: GuichetAdmin[] }>("/api/admin/guichets"),
+
+  create: (payload: { numero: string; libelle: string; actif?: boolean }) =>
+    api.post<{ message: string; data: Guichet }>("/api/admin/guichets", payload),
+
+  update: (id: number, payload: Partial<{ numero: string; libelle: string; actif: boolean }>) =>
+    api.put<{ message: string; data: Guichet }>(`/api/admin/guichets/${id}`, payload),
+};
+
+// ── Admin : statistiques & BI (V1.1) ─────────────────────────────────────
+
+/** Supprime les filtres vides avant envoi */
+function nettoyerFiltres(f: StatFiltres): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(f).filter(([, v]) => v !== '' && v !== undefined && v !== null),
+  ) as Record<string, string | number>;
+}
+
+export const statistiquesApi = {
+  get: (filtres: StatFiltres) =>
+    api.get<StatistiquesResponse>("/api/admin/statistiques", { params: nettoyerFiltres(filtres) }),
+
+  /** Télécharge l'export Excel ou PDF */
+  exporter: async (filtres: StatFiltres, format: 'xlsx' | 'pdf') => {
+    const response = await api.get("/api/admin/statistiques/export", {
+      params: { ...nettoyerFiltres(filtres), format },
+      responseType: "blob",
+      timeout: 120_000,
+    });
+    const horodatage = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `DGTT-statistiques-${horodatage}.${format}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+};
+
+// ── Admin : journal d'audit (V1.1) ───────────────────────────────────────
+
+export const journalApi = {
+  list: (params?: { page?: number; action?: string; date_debut?: string; date_fin?: string }) =>
+    api.get<PaginatedResponse<JournalEntree>>("/api/admin/journal", { params }),
 };

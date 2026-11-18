@@ -14,3 +14,13 @@ storage/
 # OS
 .DS_Store
 Thumbs.db
+# Documentation interne (non versionnée)
+PRESENTATION_DGTT_HUB.md
+
+# Sauvegardes de base de données (jamais versionnées)
+backups/
+*.dump
+*.dump.sha256
+
+# Tests
+.phpunit.result.cache

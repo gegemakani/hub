@@ -24,8 +24,8 @@ class DossierResource extends JsonResource
             'est_carte_grise' => $this->est_carte_grise,
             'guichet_id' => $this->guichet_id,
             // Indique si l'utilisateur courant peut modifier ce dossier
-            // Superviseur → toujours vrai ; validateur → uniquement en_attente
-            'peut_etre_modifie' => $request->user()?->isSuperviseur()
+            // Superviseur / administrateur → toujours vrai ; validateur → uniquement en_attente
+            'peut_etre_modifie' => $request->user()?->peutModifierToutStatut()
                 || $this->statut === 'en_attente',
             'date_soumission' => $this->date_soumission?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
@@ -40,6 +40,13 @@ class DossierResource extends JsonResource
             'carteGrise' => new CarteGriseResource($this->whenLoaded('carteGrise')),
             'permis' => new PermisResource($this->whenLoaded('permis')),
             'derniereReouverture' => new ReouvertureResource($this->whenLoaded('derniereReouverture')),
+            // File d'appel (V1.1)
+            'appels_count' => $this->whenCounted('appels'),
+            'dernier_appel' => $this->whenLoaded('dernierAppel', fn () => $this->dernierAppel ? [
+                'guichet'   => $this->dernierAppel->guichet,
+                'origine'   => $this->dernierAppel->origine,
+                'called_at' => $this->dernierAppel->called_at?->toIso8601String(),
+            ] : null),
         ];
     }
 }

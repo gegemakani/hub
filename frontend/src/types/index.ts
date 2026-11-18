@@ -167,6 +167,128 @@ export interface Dossier {
   carteGrise?:            CarteGrise
   permis?:                Permis
   derniereReouverture?:   Reouverture
+  // File d'appel (V1.1)
+  appels_count?:          number
+  dernier_appel?:         DernierAppel | null
+}
+
+export interface DernierAppel {
+  guichet:   string
+  origine:   'appel' | 'impression' | 'rejet'
+  called_at: string
+}
+
+// ── Doublons de permis (V1.1) ─────────────────────────────────────────────
+
+export interface DoublonPermis {
+  categorie:              string
+  numero_permis_saisi:    string
+  departement_saisi:      string
+  dossier_id:             number
+  numero_dossier:         string
+  type_service:           TypeService
+  type_service_label:     string
+  statut:                 StatutDossier
+  statut_label:           string
+  date_soumission:        string | null
+  archive:                boolean
+  numero_permis_existant: string
+  departement_existant:   string
+  usager:                 string | null
+}
+
+export interface DoublonsResponse {
+  data:               DoublonPermis[]
+  total:              number
+  dossiers_distincts: number
+}
+
+// ── Statistiques & BI (V1.1) ──────────────────────────────────────────────
+
+export interface StatFiltres {
+  date_debut?:   string
+  date_fin?:     string
+  type_service?: TypeService | ''
+  statut?:       StatutDossier | ''
+  guichet_id?:   number | ''
+  agent_id?:     number | ''
+  categorie?:    CategoriePermis | ''
+  departement?:  string
+}
+
+export interface StatIndicateurs {
+  total_dossiers:           number
+  valides:                  number
+  en_attente:               number
+  rejetes:                  number
+  provisoires_non_retires:  number
+  definitifs_non_retires:   number
+  doublons_detectes:        number
+  delai_moyen_validation_h: number | null
+  delai_moyen_remise_h:     number | null
+  delai_moyen_global_h:     number | null
+}
+
+export interface StatPeriode {
+  periode:    string
+  total:      number
+  valides:    number
+  en_attente: number
+  rejetes:    number
+}
+
+export interface StatistiquesResponse {
+  filtres:   StatFiltres
+  genere_le: string
+  data: {
+    indicateurs:   StatIndicateurs
+    par_service:   Array<{ type_service: TypeService; libelle: string; total: number; valides: number; en_attente: number; rejetes: number; delai_validation_h: number | null }>
+    par_categorie: Array<{ categorie: CategoriePermis; description: string; total: number }>
+    par_departement: Array<{ departement: string; total: number }>
+    par_agent: Array<{
+      utilisateur_id: number; nom: string; role: string | null; guichet: string | null
+      dossiers_crees: number; crees_valides: number; crees_rejetes: number
+      decisions: number; validations: number; rejets: number; delai_moyen_h: number | null
+      remises_provisoires: number; remises_definitives: number
+    }>
+    par_guichet: Array<{
+      guichet_id: number; numero: string; libelle: string; total: number; valides: number
+      en_attente: number; rejetes: number; remis_definitif: number; delai_validation_h: number | null
+    }>
+    evolution_mensuelle: StatPeriode[]
+    evolution_annuelle:  StatPeriode[]
+  }
+  options: {
+    services:     Array<{ value: TypeService; label: string }>
+    statuts:      Array<{ value: StatutDossier; label: string }>
+    categories:   CategoriePermis[]
+    guichets:     Guichet[]
+    agents:       Array<{ id: number; nom: string; role: string }>
+    departements: string[]
+  }
+}
+
+// ── Administration (V1.1) ─────────────────────────────────────────────────
+
+export interface GuichetAdmin extends Guichet {
+  dossiers_count:      number
+  dossiers_en_attente: number
+  agents_count:        number
+}
+
+export interface JournalEntree {
+  id:          number
+  date:        string
+  utilisateur: string | null
+  role:        string | null
+  action:      string
+  methode:     string | null
+  url:         string | null
+  cible_type:  string | null
+  cible_id:    number | null
+  statut_http: number | null
+  donnees:     Record<string, unknown> | null
+  ip:          string | null
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -245,6 +367,8 @@ export interface StoreDossierPayload {
 export interface ValidateDossierPayload {
   decision:    'valide' | 'rejete'
   commentaire?: string
+  /** V1.1 : confirmation explicite requise pour valider malgré un doublon */
+  confirmer_doublons?: boolean
 }
 
 export interface RemisePayload {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UtilisateurResource;
 use App\Models\Utilisateur;
+use App\Services\JournalAuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -35,6 +36,12 @@ class AuthController extends Controller
             expiresAt: now()->addDays(7),
         )->plainTextToken;
 
+        $utilisateur->load('guichet');
+
+        if ($utilisateur->isAdministrateur()) {
+            JournalAuditService::enregistrer($request, 'auth.login', [], $utilisateur, 'Utilisateur', $utilisateur->id, 200);
+        }
+
         return response()->json([
             'message'      => 'Connexion réussie.',
             'token'        => $token,
@@ -63,6 +70,6 @@ class AuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
-        return response()->json(new UtilisateurResource($request->user()));
+        return response()->json(new UtilisateurResource($request->user()->load('guichet')));
     }
 }

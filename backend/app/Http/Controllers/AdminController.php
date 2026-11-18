@@ -49,7 +49,7 @@ class AdminController extends Controller
 
         $utilisateur = Utilisateur::create([
             'nom' => $data['nom'],
-            'prenom' => $data['prenom'],
+            'prenom' => $data['prenom'] ?? null,
             'email' => $data['email'],
             'password' => $data['password'],
             'role' => $data['role'],

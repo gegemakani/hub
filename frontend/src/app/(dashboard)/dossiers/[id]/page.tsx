@@ -10,12 +10,13 @@ import {
   User, Car, Clock, AlertCircle, RotateCcw, Upload, FileText, Pencil,
 } from 'lucide-react'
 import { cn, formatDate, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS } from '@/lib/utils'
-import type { Dossier } from '@/types'
+import type { Dossier, DoublonPermis } from '@/types'
+import DoublonsAlerte from '@/components/DoublonsAlerte'
 
 export default function DossierDetailPage() {
   const { id } = useParams()
   const router = useRouter()
-  const { peutValider, peutImprimerPdf, peutReouvrir, isSuperviseur } = useAuth()
+  const { peutValider, peutImprimerPdf, peutReouvrir, peutGererRemises } = useAuth()
   const [dossier, setDossier] = useState<Dossier | null>(null)
   const [loading, setLoading] = useState(true)
   const [valModal, setValModal] = useState(false)
@@ -39,6 +40,10 @@ export default function DossierDetailPage() {
 
   const [submitting, setSubmitting] = useState(false)
 
+  // Doublons de permis (V1.1) — détectés côté serveur
+  const [doublons, setDoublons] = useState<DoublonPermis[]>([])
+  const [confirmerDoublons, setConfirmerDoublons] = useState(false)
+
   async function fetchDossier() {
     try {
       const { data } = await api.get(`/api/dossiers/${id}`)
@@ -50,17 +55,31 @@ export default function DossierDetailPage() {
 
   useEffect(() => { fetchDossier() }, [id])
 
+  useEffect(() => {
+    if (!dossier?.est_permis || !peutValider) { setDoublons([]); return }
+    dossiersApi.doublons(dossier.id)
+      .then(({ data }) => setDoublons(data.data))
+      .catch(() => setDoublons([]))
+  }, [dossier?.id, dossier?.est_permis, dossier?.statut, peutValider])
+
   async function handleValidation() {
     setSubmitting(true)
     try {
-      await api.post(`/api/dossiers/${id}/valider`, { decision, commentaire })
+      await dossiersApi.valider(Number(id), {
+        decision,
+        commentaire,
+        ...(decision === 'valide' && doublons.length > 0 ? { confirmer_doublons: confirmerDoublons } : {}),
+      })
       toast.success(decision === 'valide' ? 'Dossier validé !' : 'Dossier rejeté.')
       setValModal(false)
       setCommentaire('')
+      setConfirmerDoublons(false)
       fetchDossier()
     } catch (err: any) {
       const errors = err?.response?.data?.errors ?? {}
-      if (errors.dossier?.[0]) {
+      if (errors.doublons?.[0]) {
+        toast.error(errors.doublons[0])
+      } else if (errors.dossier?.[0]) {
         toast.error(errors.dossier[0])
       } else if (errors.commentaire?.[0]) {
         toast.error(errors.commentaire[0])
@@ -141,7 +160,8 @@ export default function DossierDetailPage() {
 
   const canValidate = peutValider && dossier.statut === 'en_attente'
   const canModifier = peutValider && (dossier.statut === 'en_attente' || dossier.statut === 'valide')
-  const canRemise = isSuperviseur && dossier.statut === 'valide' && !dossier.remise_definitive
+  const canRemise = peutGererRemises && dossier.statut === 'valide' && !dossier.remise_definitive
+  const doublonBloquant = decision === 'valide' && doublons.length > 0 && !confirmerDoublons
   const canReouvrir = peutReouvrir && dossier.statut === 'rejete'
 
   return (
@@ -191,6 +211,12 @@ export default function DossierDetailPage() {
           )}
         </div>
       </div>
+
+      {doublons.length > 0 && (
+        <div className="mb-5">
+          <DoublonsAlerte doublons={doublons} />
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-5">
         <div className="col-span-2 space-y-5">
@@ -468,11 +494,25 @@ export default function DossierDetailPage() {
                 </p>
               )}
             </div>
+            {decision === 'valide' && doublons.length > 0 && (
+              <div className="mb-5 space-y-3">
+                <DoublonsAlerte doublons={doublons} compact />
+                <label className="flex items-start gap-2 text-sm text-gray-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmerDoublons}
+                    onChange={e => setConfirmerDoublons(e.target.checked)}
+                    className="mt-0.5 accent-[#055f2d]"
+                  />
+                  <span>J&apos;ai vérifié les dossiers existants et je confirme la validation malgré le doublon. Cette décision sera tracée.</span>
+                </label>
+              </div>
+            )}
             <div className="flex gap-3 justify-end">
-              <button onClick={() => setValModal(false)} className="btn-secondary">Annuler</button>
+              <button onClick={() => { setValModal(false); setConfirmerDoublons(false) }} className="btn-secondary">Annuler</button>
               <button
                 onClick={handleValidation}
-                disabled={submitting || (decision === 'rejete' && commentaire.trim().length < 10)}
+                disabled={submitting || doublonBloquant || (decision === 'rejete' && commentaire.trim().length < 10)}
                 className={decision === 'valide' ? 'btn-success' : 'btn-danger'}
               >
                 {submitting ? 'Traitement...' : decision === 'valide' ? 'Valider le dossier' : 'Rejeter le dossier'}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { lirePagination } from '@/lib/utils'
 import api from '@/lib/api'
 import { Search, Users, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import type { Usager, PaginatedResponse } from '@/types'
@@ -8,7 +9,7 @@ import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
 
 export default function UsagersPage() {
-  const { isGuichetier } = useAuth()
+  const { isGuichetier, isAdministrateur } = useAuth()
   const [usagers, setUsagers] = useState<Usager[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage]       = useState(1)
@@ -23,8 +24,8 @@ export default function UsagersPage() {
       if (search) params.search = search
       const { data } = await api.get<PaginatedResponse<Usager>>('/api/usagers', { params })
       setUsagers(data.data)
-      setLastPage(data.last_page)
-      setTotal(data.total)
+      setLastPage(lirePagination(data).lastPage)
+      setTotal(lirePagination(data).total)
     } finally { setLoading(false) }
   }, [page, search])
 
@@ -37,7 +38,7 @@ export default function UsagersPage() {
           <h1 className="text-2xl font-bold text-gray-900">Usagers</h1>
           <p className="text-sm text-gray-500 mt-0.5">{total} usager{total > 1 ? 's' : ''} enregistré{total > 1 ? 's' : ''}</p>
         </div>
-        {isGuichetier && (
+        {(isGuichetier || isAdministrateur) && (
           <Link href="/usagers/nouveau" className="btn-primary">
             <Plus className="w-4 h-4" /> Nouvel usager
           </Link>

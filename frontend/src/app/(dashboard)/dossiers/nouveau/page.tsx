@@ -28,7 +28,8 @@ export default function NouveauDossierPage() {
   const [guichets, setGuichets] = useState<Guichet[]>([])
   const [selectedGuichetId, setSelectedGuichetId] = useState<string>('')
 
-  const isSuperviseur = user?.role === 'superviseur'
+  // Superviseur et administrateur choisissent le guichet de traitement (V1.1)
+  const isSuperviseur = user?.role === 'superviseur' || user?.role === 'administrateur'
 
   const [typeService, setTypeService] = useState('permis_nouveau')
 
@@ -54,7 +55,7 @@ export default function NouveauDossierPage() {
   const isDuplicata = typeService === 'permis_duplicata'     || typeService === 'carte_grise_duplicata'
 
   useEffect(() => {
-    if (user && user.role !== 'guichetier' && user.role !== 'superviseur') { router.push('/dashboard'); return }
+    if (user && !['guichetier', 'superviseur', 'administrateur'].includes(user.role)) { router.push('/dashboard'); return }
   }, [user, router])
 
   useEffect(() => {

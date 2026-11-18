@@ -5,7 +5,11 @@ use App\Http\Controllers\AppelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DossierController;
 use App\Http\Controllers\DisplayQueueController;
+use App\Http\Controllers\DoublonController;
+use App\Http\Controllers\FileAppelController;
 use App\Http\Controllers\GuichetController;
+use App\Http\Controllers\JournalAuditController;
+use App\Http\Controllers\StatistiqueController;
 use App\Http\Controllers\PdfController;
 use App\Http\Controllers\RemiseController;
 use App\Http\Controllers\ReouvertureController;
@@ -23,9 +27,10 @@ use Illuminate\Support\Facades\Route;
 | Groupes :
 |   - Public      → throttle:10,1  (10 req/min)
 |   - Auth        → throttle:180,1 (180 req/min) + Sanctum
-|   - Admin       → administrateur uniquement
-|   - Validateur  → validateur + superviseur (peutValider)
-|   - Superviseur → superviseur uniquement
+|   - Admin       → administrateur uniquement (middleware role:administrateur)
+|   - Validateur  → validateur + superviseur + administrateur (peutValider)
+|   - Superviseur → superviseur + administrateur (remises, impression)
+|   - Toutes les opérations d'un administrateur sont journalisées (audit.admin)
 |
 */
 
@@ -77,7 +82,8 @@ Route::prefix('auth')
     });
 
 // ── Routes protégées (Sanctum) ─────────────────────────────────────────────
-Route::middleware(['auth:sanctum', 'throttle:600,1'])
+// audit.admin : journalise toutes les opérations effectuées par un administrateur
+Route::middleware(['auth:sanctum', 'throttle:600,1', 'audit.admin'])
     ->group(function () {
 
         // ── Auth ──────────────────────────────────────────────────────────
@@ -86,16 +92,40 @@ Route::middleware(['auth:sanctum', 'throttle:600,1'])
             Route::get('me',      [AuthController::class, 'me'])->name('me');
         });
 
-        // ── Admin : gestion des utilisateurs ──────────────────────────────
-        Route::prefix('admin/utilisateurs')
-            ->name('admin.utilisateurs.')
+        // ── Espace administrateur (contrôle serveur : role:administrateur) ─
+        Route::prefix('admin')
+            ->name('admin.')
+            ->middleware('role:administrateur')
             ->group(function () {
-                Route::get('/',                    [AdminController::class, 'index'])->name('index');
-                Route::post('/',                   [AdminController::class, 'store'])->name('store');
-                Route::put('/{utilisateur}',        [AdminController::class, 'update'])->name('update');
-                Route::patch('/{utilisateur}',      [AdminController::class, 'update']);
-                Route::delete('/{utilisateur}',     [AdminController::class, 'destroy'])->name('destroy');
+                // Comptes utilisateurs
+                Route::prefix('utilisateurs')->name('utilisateurs.')->group(function () {
+                    Route::get('/',                [AdminController::class, 'index'])->name('index');
+                    Route::post('/',               [AdminController::class, 'store'])->name('store');
+                    Route::put('/{utilisateur}',    [AdminController::class, 'update'])->name('update');
+                    Route::patch('/{utilisateur}',  [AdminController::class, 'update']);
+                    Route::delete('/{utilisateur}', [AdminController::class, 'destroy'])->name('destroy');
+                });
+
+                // Guichets (pas de suppression : désactivation uniquement)
+                Route::prefix('guichets')->name('guichets.')->group(function () {
+                    Route::get('/',            [GuichetController::class, 'adminIndex'])->name('index');
+                    Route::post('/',           [GuichetController::class, 'store'])->name('store');
+                    Route::put('/{guichet}',   [GuichetController::class, 'update'])->name('update');
+                    Route::patch('/{guichet}', [GuichetController::class, 'update']);
+                });
+
+                // Statistiques & BI
+                Route::get('statistiques',        [StatistiqueController::class, 'index'])->name('statistiques.index');
+                Route::get('statistiques/export', [StatistiqueController::class, 'export'])->name('statistiques.export');
+
+                // Journal d'audit (lecture seule)
+                Route::get('journal', [JournalAuditController::class, 'index'])->name('journal.index');
             });
+
+        // ── File d'appel persistante ──────────────────────────────────────
+        Route::get('file-appel', [FileAppelController::class, 'index'])
+            ->middleware('role:guichetier,validateur,superviseur,administrateur,appelant')
+            ->name('file-appel.index');
 
         // ── Guichets ──────────────────────────────────────────────────────
         Route::get('guichets', [GuichetController::class, 'index'])
@@ -130,11 +160,16 @@ Route::middleware(['auth:sanctum', 'throttle:600,1'])
             Route::post('/{dossier}/reouverture', [ReouvertureController::class, 'store'])
                 ->name('reouverture.store');
 
-            // Appel écran file d'attente (appelant uniquement)
+            // Appel écran file d'attente (rôles explicitement autorisés)
             Route::post('/{dossier}/appeler', [AppelController::class, 'store'])
+                ->middleware('role:guichetier,validateur,superviseur,administrateur,appelant')
                 ->name('appeler');
 
-            // PDF (superviseur uniquement, via PdfController check)
+            // Doublons de permis (validateur, superviseur, administrateur)
+            Route::get('/{dossier}/doublons', [DoublonController::class, 'show'])
+                ->name('doublons');
+
+            // PDF (superviseur / administrateur, via PdfController check)
             Route::get('/{dossier}/pdf', [PdfController::class, 'dossier'])
                 ->name('pdf');
         });

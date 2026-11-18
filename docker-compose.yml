@@ -47,6 +47,8 @@ services:
       LOG_CHANNEL:          stderr
       LOG_LEVEL:            error
       SANCTUM_STATEFUL_DOMAINS: "${SERVER_HOST:-localhost}:3097"
+      # V1.1 : false = migrations lancées manuellement après sauvegarde
+      AUTO_MIGRATE:         ${AUTO_MIGRATE:-true}
       ADMIN_EMAIL:          ${ADMIN_EMAIL:-admin@dgtt.gov}
       ADMIN_PASSWORD:       ${ADMIN_PASSWORD:-dgtt@2024}
     volumes:

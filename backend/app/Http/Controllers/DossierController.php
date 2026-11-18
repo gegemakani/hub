@@ -123,13 +123,21 @@ class DossierController extends Controller
                 'agent_id' => $request->user()->id,
             ]);
 
-            broadcast(new \App\Events\NotificationCreated(
-                type: 'nouveau_dossier',
-                message: "Nouveau dossier en attente : {$dossier->numero_dossier}",
-                dossier_id: $dossier->id,
-                numero_dossier: $dossier->numero_dossier,
-                timestamp: now()->toIso8601String(),
-            ));
+            // Notification temps réel non bloquante : le dossier est déjà enregistré
+            try {
+                broadcast(new \App\Events\NotificationCreated(
+                    type: 'nouveau_dossier',
+                    message: "Nouveau dossier en attente : {$dossier->numero_dossier}",
+                    dossier_id: $dossier->id,
+                    numero_dossier: $dossier->numero_dossier,
+                    timestamp: now()->toIso8601String(),
+                ));
+            } catch (Throwable $broadcastError) {
+                Log::warning('Broadcast NotificationCreated ignoré (Reverb indisponible)', [
+                    'dossier' => $dossier->numero_dossier,
+                    'error' => $broadcastError->getMessage(),
+                ]);
+            }
 
             return response()->json([
                 'message' => "Dossier {$dossier->numero_dossier} créé avec succès.",
@@ -162,14 +170,14 @@ class DossierController extends Controller
     {
         $user = $request->user();
 
-        // Autorisation : validateur ou superviseur
+        // Autorisation : validateur, superviseur ou administrateur
         if (!$user?->peutValider()) {
             return response()->json(['message' => 'Accès non autorisé.'], 403);
         }
 
         // Un validateur ne peut modifier que les dossiers en attente ;
-        // le superviseur peut modifier quel que soit le statut.
-        if (!$user->isSuperviseur() && $dossier->statut !== 'en_attente') {
+        // le superviseur et l'administrateur peuvent modifier quel que soit le statut.
+        if (!$user->peutModifierToutStatut() && $dossier->statut !== 'en_attente') {
             return response()->json(['message' => 'Seuls les dossiers en attente peuvent être modifiés.'], 422);
         }
 
