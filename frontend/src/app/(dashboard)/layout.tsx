@@ -11,6 +11,9 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/components/NotificationBell'
+import { authApi } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
+import type { Utilisateur } from '@/types'
 
 const navItems = [
   {
@@ -101,6 +104,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.replace('/appel')
     }
   }, [user, loading, logout, router, pathname, role])
+
+  // V1.2 : le profil mémorisé n'est qu'un cache d'affichage. Au chargement,
+  // la session (cookie HttpOnly) est revalidée auprès du serveur ; un 401
+  // efface le profil et renvoie vers /login (intercepteur api.ts).
+  useEffect(() => {
+    if (loading) return
+    authApi.me()
+      .then(({ data }) => {
+        const profil = (data?.data ?? data) as Utilisateur
+        if (profil?.id) useAuthStore.getState().setAuth(profil)
+      })
+      .catch(() => { /* 401 géré par l'intercepteur */ })
+  }, [loading])
 
   if (loading || !user) {
     return (

@@ -10,20 +10,20 @@ import type { Utilisateur } from '@/types'
 export function useAuth() {
   const router = useRouter()
   const {
-    user, token, setAuth, clearAuth,
+    user, setAuth, clearAuth,
     isAdministrateur, isGuichetier, isValidateur, isSuperviseur,
     peutValider, peutImprimerPdf, peutReouvrir,
     peutCreerDossier, peutGererRemises, peutConsulterRapports, peutChoisirGuichet,
     isAuthenticated,
   } = useAuthStore()
 
-  // Détecte la fin de l'hydratation Zustand (localStorage → state)
+  // Détecte la fin de l'hydratation Zustand (profil mémorisé → state)
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
 
   async function login(email: string, password: string): Promise<Utilisateur> {
     const { data } = await authApi.login(email, password)
-    setAuth(data.token, data.utilisateur)
+    setAuth(data.utilisateur)
     return data.utilisateur
   }
 
@@ -31,7 +31,7 @@ export function useAuth() {
     try {
       await authApi.logout()
     } catch {
-      // ignore — le token est peut-être déjà expiré
+      // ignore — la session est peut-être déjà expirée
     } finally {
       clearAuth()
       toast.success('Vous avez été déconnecté.')
@@ -41,7 +41,6 @@ export function useAuth() {
 
   return {
     user,
-    token,
     login,
     logout,
     loading:          !hydrated,

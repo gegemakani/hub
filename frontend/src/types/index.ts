@@ -307,9 +307,10 @@ export interface PaginatedResponse<T> {
 
 export interface AuthResponse {
   message:     string
-  token:       string
-  token_type:  string
-  expires_in:  number
+  /** V1.2 : en mode SPA (cookie de session), aucun jeton n'est renvoyé */
+  token?:      string
+  token_type?: string
+  expires_in?: number
   utilisateur: Utilisateur
 }
 

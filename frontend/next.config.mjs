@@ -28,6 +28,11 @@ const nextConfig = {
         source:      '/api/:path*',
         destination: `${apiBase}/api/:path*`,
       },
+      {
+        // V1.2 — cookie CSRF de Sanctum (authentification SPA par cookie)
+        source:      '/sanctum/:path*',
+        destination: `${apiBase}/sanctum/:path*`,
+      },
     ]
   },
 }

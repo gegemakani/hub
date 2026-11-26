@@ -81,6 +81,12 @@ class AdminController extends Controller
 
         $utilisateur->update($data);
 
+        // V1.2 : désactivation, changement de rôle ou de mot de passe → sessions révoquées
+        if (array_key_exists('password', $data) || array_key_exists('role', $data)
+            || (array_key_exists('actif', $data) && ! $data['actif'])) {
+            app(\App\Services\SessionService::class)->revoquerTout($utilisateur);
+        }
+
         return response()->json([
             'message' => 'Compte mis à jour.',
             'data' => new UtilisateurResource($utilisateur),
@@ -95,6 +101,7 @@ class AdminController extends Controller
     {
         $utilisateur->update(['actif' => false]);
         $utilisateur->delete();
+        app(\App\Services\SessionService::class)->revoquerTout($utilisateur);
 
         return response()->json([
             'message' => "Compte de {$utilisateur->nom_complet} désactivé.",

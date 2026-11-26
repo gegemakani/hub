@@ -7,10 +7,9 @@ import type { Utilisateur } from '@/types'
 // ────────────────────────────────────────────────────────────────────────────
 
 interface AuthState {
-  token: string | null
   user:  Utilisateur | null
   // Actions
-  setAuth:   (token: string, user: Utilisateur) => void
+  setAuth:   (user: Utilisateur) => void
   clearAuth: () => void
   // Helpers de rôle (dérivés)
   isAdministrateur: () => boolean
@@ -29,24 +28,25 @@ interface AuthState {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// Store — persisté dans localStorage via Zustand persist middleware
+// Store — V1.2 : AUCUN jeton côté navigateur. L'authentification repose sur
+// le cookie de session HttpOnly (Sanctum SPA). Seul le profil affiché
+// (nom, rôle) est mémorisé ; il est revalidé par /api/auth/me au chargement
+// et effacé à la première réponse 401.
 // ────────────────────────────────────────────────────────────────────────────
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
-      token: null,
       user:  null,
 
-      setAuth: (token, user) => set({
-        token,
+      setAuth: (user) => set({
         user: {
           ...user,
           role: String(user.role).trim().toLowerCase() as Utilisateur['role'],
         },
       }),
 
-      clearAuth: () => set({ token: null, user: null }),
+      clearAuth: () => set({ user: null }),
 
       // Dérivés — lus à partir de l'état courant
       isAdministrateur: () => {
@@ -97,13 +97,13 @@ export const useAuthStore = create<AuthState>()(
         const role = String(get().user?.role ?? '').trim().toLowerCase()
         return role === 'superviseur'
       },
-      isAuthenticated:  () => !!get().token && !!get().user,
+      isAuthenticated:  () => !!get().user,
     }),
     {
       name:    'dgtt-auth',       // clé localStorage
       storage: createJSONStorage(() => localStorage),
       // Ne persiste que le strict nécessaire
-      partialize: (state) => ({ token: state.token, user: state.user }),
+      partialize: (state) => ({ user: state.user }),
       onRehydrateStorage: () => (state) => {
         if (state?.user?.role) {
           state.user.role = String(state.user.role).trim().toLowerCase() as Utilisateur['role']

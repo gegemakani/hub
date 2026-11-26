@@ -20,17 +20,34 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
 
-        // Prefixe /api appliqué à toutes les routes API
-        // Note : EnsureFrontendRequestsAreStateful retiré — on utilise Bearer tokens, pas les cookies SPA
+        // V1.2 — Sanctum en mode SPA : les requêtes du frontend (même origine,
+        // listée dans SANCTUM_STATEFUL_DOMAINS) sont authentifiées par cookie de
+        // session HttpOnly + protection CSRF. Les autres clients restent en Bearer.
         $middleware->group('api', [
+            \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
             'throttle:60,1',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ]);
+
+        // V1.2 — Passerelle HTTPS : en-têtes X-Forwarded-* acceptés uniquement
+        // depuis les réseaux internes (Docker / réseau local du serveur)
+        $proxies = array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '')))));
+        if ($proxies !== []) {
+            $middleware->trustProxies(at: $proxies);
+        }
+
+        // V1.2 — Noms d'hôte acceptés (protection contre l'usurpation de l'en-tête Host)
+        $hotes = array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_HOSTS', '')))));
+        if ($hotes !== []) {
+            $hotes[] = 'nginx'; // appels internes du conteneur frontend
+            $middleware->trustHosts(at: array_map(fn ($h) => '^' . preg_quote($h, '/') . '$', $hotes), subdomains: false);
+        }
 
         // Alias de middleware disponibles dans les routes
         $middleware->alias([
             'role'        => CheckRole::class,
             'audit.admin' => \App\Http\Middleware\JournaliserActionsAdministrateur::class,
+            'compte.actif' => \App\Http\Middleware\VerifierCompteActif::class,
         ]);
 
         // Force les réponses JSON pour toutes les requêtes API

@@ -16,24 +16,33 @@ const api: AxiosInstance = axios.create({
     Accept: "application/json",
   },
   timeout: 30_000,
+  // V1.2 — authentification SPA par cookie de session HttpOnly (Sanctum) :
+  // aucun jeton n'est stocké ni envoyé par le JavaScript.
+  withCredentials: true,
+  // Recopie le cookie XSRF-TOKEN dans l'en-tête X-XSRF-TOKEN (protection CSRF)
+  withXSRFToken: true,
+  xsrfCookieName: "XSRF-TOKEN",
+  xsrfHeaderName: "X-XSRF-TOKEN",
 });
 
-// ── Intercepteur requête : injecte le Bearer token ────────────────────────
-api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = useAuthStore.getState().token;
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
+/** Initialise le cookie CSRF de Sanctum (requis avant la connexion). */
+export function initialiserCsrf() {
+  return api.get("/sanctum/csrf-cookie");
+}
 
-// ── Intercepteur réponse : gestion 401 centralisée ────────────────────────
+type ConfigAvecRelance = InternalAxiosRequestConfig & { _relanceCsrf?: boolean };
+
+// ── Intercepteur réponse : 419 (CSRF expiré) relancé une fois, 401 centralisé
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
-  (error) => {
+  async (error) => {
+    const config = error.config as ConfigAvecRelance | undefined;
+    if (error.response?.status === 419 && config && !config._relanceCsrf) {
+      config._relanceCsrf = true;
+      await initialiserCsrf();
+      return api.request(config);
+    }
+
     const isLoginRoute = error.config?.url?.includes('/api/auth/login')
     if (error.response?.status === 401 && !isLoginRoute) {
       useAuthStore.getState().clearAuth();
@@ -77,8 +86,10 @@ import type {
 // ── Auth ──────────────────────────────────────────────────────────────────
 
 export const authApi = {
-  login: (email: string, password: string) =>
-    api.post<AuthResponse>("/api/auth/login", { email, password }),
+  login: async (email: string, password: string) => {
+    await initialiserCsrf();
+    return api.post<AuthResponse>("/api/auth/login", { email, password });
+  },
 
   logout: () => api.post("/api/auth/logout"),
 
