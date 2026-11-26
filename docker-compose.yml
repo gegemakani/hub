@@ -108,6 +108,28 @@ services:
       db:
         condition: service_healthy
 
+  # ── V1.2 : tâches planifiées (expiration de la présence des agents,
+  #    relance des affectations en attente) — chaque minute ────────────────────
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *backend-env
+      CACHE_STORE:   file
+      REVERB_HOST:   reverb
+      REVERB_PORT:   8080
+      REVERB_SCHEME: http
+      LOG_CHANNEL:   stderr
+      LOG_LEVEL:     error
+    volumes:
+      - backend_storage:/var/www/html/storage/app
+    depends_on:
+      db:
+        condition: service_healthy
+
   # ── Next.js, non exposé : servi par la passerelle ──────────────────────────
   frontend:
     build:

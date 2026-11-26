@@ -85,6 +85,7 @@ class AdminController extends Controller
         if (array_key_exists('password', $data) || array_key_exists('role', $data)
             || (array_key_exists('actif', $data) && ! $data['actif'])) {
             app(\App\Services\SessionService::class)->revoquerTout($utilisateur);
+            app(\App\Services\DisponibiliteService::class)->deconnexion($utilisateur, \App\Models\HistoriqueDisponibilite::ADMINISTRATEUR, $request->user(), "Compte modifié par l'administrateur");
         }
 
         return response()->json([
@@ -102,6 +103,7 @@ class AdminController extends Controller
         $utilisateur->update(['actif' => false]);
         $utilisateur->delete();
         app(\App\Services\SessionService::class)->revoquerTout($utilisateur);
+        app(\App\Services\DisponibiliteService::class)->deconnexion($utilisateur, \App\Models\HistoriqueDisponibilite::ADMINISTRATEUR, request()->user(), 'Compte désactivé');
 
         return response()->json([
             'message' => "Compte de {$utilisateur->nom_complet} désactivé.",

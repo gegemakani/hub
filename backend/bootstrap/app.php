@@ -15,8 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         web:      __DIR__ . '/../routes/web.php',
         api:      __DIR__ . '/../routes/api.php',
         commands: __DIR__ . '/../routes/console.php',
-        channels: __DIR__ . '/../routes/channels.php',
         health:   '/up',
+    )
+    // V1.2 : authentification des canaux privés sous /api (seul préfixe routé
+    // vers Laravel par la passerelle), avec la session Sanctum de l'agent.
+    ->withBroadcasting(
+        __DIR__ . '/../routes/channels.php',
+        ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum', 'compte.actif']],
     )
     ->withMiddleware(function (Middleware $middleware) {
 
@@ -47,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role'        => CheckRole::class,
             'audit.admin' => \App\Http\Middleware\JournaliserActionsAdministrateur::class,
+            'borne'       => \App\Http\Middleware\VerifierBorne::class,
             'compte.actif' => \App\Http\Middleware\VerifierCompteActif::class,
         ]);
 

@@ -24,7 +24,7 @@ class DisplayQueueController extends Controller
         $limit = max(1, min((int) $request->query('limit', 15), 50));
 
         $rows = DB::select("
-            SELECT * FROM (
+            SELECT numero, numero AS cle, nom, NULL AS annonce, guichet, called_at FROM (
                 SELECT DISTINCT ON (a.dossier_id)
                     a.dossier_id,
                     d.numero_dossier AS numero,
@@ -49,14 +49,34 @@ class DisplayQueueController extends Controller
                 AND dernier.statut = 'rejete'
                 AND dernier.called_at >= ?
             )
-            ORDER BY dernier.called_at DESC
+
+            UNION ALL
+
+            -- V1.2 : demandes de la borne appelées aujourd'hui et toujours actives
+            -- (aucun numéro : identité technique « pre-{id} », jamais affichée)
+            SELECT '' AS numero, 'pre-' || p.id AS cle,
+                   trim(concat(p.prenom, ' ', p.nom)) AS nom,
+                   trim(concat(CASE p.civilite WHEN 'monsieur' THEN 'Monsieur ' WHEN 'madame' THEN 'Madame ' ELSE '' END, p.prenom, ' ', p.nom)) AS annonce,
+                   dp.guichet, dp.called_at
+            FROM preenregistrements p
+            JOIN LATERAL (
+                SELECT a.guichet, a.called_at FROM appels a
+                WHERE a.preenregistrement_id = p.id
+                ORDER BY a.called_at DESC, a.id DESC LIMIT 1
+            ) dp ON true
+            WHERE p.statut IN ('affectee', 'appelee', 'en_cours')
+              AND dp.called_at >= ?
+
+            ORDER BY called_at DESC
             LIMIT ?
-        ", [now()->startOfDay(), $limit]);
+        ", [now()->startOfDay(), now()->startOfDay(), $limit]);
 
         return response()->json([
             'data' => array_map(fn ($r) => [
                 'numero'    => $r->numero,
+                'cle'       => $r->cle,
                 'nom'       => $r->nom !== '' ? $r->nom : $r->numero,
+                'annonce'   => $r->annonce,
                 'guichet'   => $r->guichet,
                 'priorite'  => false,
                 'called_at' => \Illuminate\Support\Carbon::parse($r->called_at)->toIso8601String(),

@@ -85,6 +85,7 @@ class DossierController extends Controller
             $agent = $request->user();
             $guichetId = $data['guichet_id'] ?? $agent->guichet_id;
             if (!$guichetId) {
+                DB::rollBack();
                 return response()->json([
                     'message' => 'Veuillez sélectionner un guichet valide pour créer le dossier.',
                 ], 422);
@@ -107,7 +108,19 @@ class DossierController extends Controller
                 default => null,
             };
 
+            // 3. V1.2 — Demande préenregistrée : liaison UNIQUE et passage à TRAITÉE
+            //    (verrou sur la demande : pas de double création de dossier)
+            $preenregistrement = null;
+            if (! empty($data['preenregistrement_id'])) {
+                $preenregistrement = app(\App\Services\PreenregistrementService::class)
+                    ->lierDossier((int) $data['preenregistrement_id'], $dossier, $agent);
+            }
+
             DB::commit();
+
+            if ($preenregistrement) {
+                app(\App\Services\PreenregistrementService::class)->apresTraitement($preenregistrement, $agent);
+            }
 
             $dossier->load([
                 'usager',
@@ -146,6 +159,11 @@ class DossierController extends Controller
 
         } catch (Throwable $e) {
             DB::rollBack();
+
+            // Refus métier (droits, double création…) : renvoyé tel quel
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+            }
 
             Log::error('Échec création dossier', [
                 'error' => $e->getMessage(),

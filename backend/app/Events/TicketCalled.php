@@ -25,6 +25,11 @@ class TicketCalled implements ShouldBroadcastNow
         public readonly string $guichet,
         public readonly bool   $priorite = false,
         public readonly ?string $calledAt = null,
+        // V1.2 : texte annoncé (civilité + prénom + nom) pour les demandes de la borne
+        public readonly ?string $annonce = null,
+        // V1.2 : clé technique d'identité de l'appel (jamais affichée) :
+        // numéro de dossier, ou « pre-{id} » pour une demande de la borne
+        public readonly ?string $cle = null,
     ) {}
 
     public function broadcastOn(): array
@@ -45,6 +50,8 @@ class TicketCalled implements ShouldBroadcastNow
             'guichet'  => $this->guichet,
             'priorite' => $this->priorite,
             'called_at' => $this->calledAt,
+            'annonce'   => $this->annonce,
+            'cle'       => $this->cle ?? $this->numero,
         ];
     }
 }

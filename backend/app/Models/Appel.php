@@ -20,6 +20,7 @@ class Appel extends Model
 
     protected $fillable = [
         'dossier_id',
+        'preenregistrement_id',   // V1.2 : appel d'une demande de la borne (avant création du dossier)
         'utilisateur_id',
         'guichet',
         'origine',
@@ -36,6 +37,11 @@ class Appel extends Model
     public function dossier(): BelongsTo
     {
         return $this->belongsTo(Dossier::class);
+    }
+
+    public function preenregistrement(): BelongsTo
+    {
+        return $this->belongsTo(Preenregistrement::class);
     }
 
     public function utilisateur(): BelongsTo

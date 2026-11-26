@@ -32,6 +32,8 @@ class StoreDossierRequest extends FormRequest
                 ])
             ],
             'guichet_id' => ['sometimes', 'nullable', 'integer', 'exists:guichets,id'],
+            // V1.2 — dossier issu d'une demande préenregistrée à la borne
+            'preenregistrement_id' => ['sometimes', 'nullable', 'integer', 'exists:preenregistrements,id'],
         ];
 
         // ── Carte grise ───────────────────────────────────────────────────────

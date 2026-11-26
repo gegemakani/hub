@@ -83,6 +83,8 @@ class AuthController extends Controller
             $this->sessions->revoquerTout($utilisateur, sessionConservee: $request->session()->getId());
 
             JournalAuditService::enregistrer($request, 'auth.connexion', ['mode' => 'session'], $utilisateur, 'Utilisateur', $utilisateur->id, 200);
+            // V1.2 : connecté, mais JAMAIS disponible automatiquement
+            app(\App\Services\DisponibiliteService::class)->connexion($utilisateur);
 
             return response()->json([
                 'message'     => 'Connexion réussie.',
@@ -97,6 +99,7 @@ class AuthController extends Controller
         $token = $utilisateur->createToken(name: 'dgtt-hub', expiresAt: now()->addMinutes($duree))->plainTextToken;
 
         JournalAuditService::enregistrer($request, 'auth.connexion', ['mode' => 'jeton'], $utilisateur, 'Utilisateur', $utilisateur->id, 200);
+        app(\App\Services\DisponibiliteService::class)->connexion($utilisateur);
 
         return response()->json([
             'message'     => 'Connexion réussie.',
@@ -126,6 +129,9 @@ class AuthController extends Controller
         }
 
         JournalAuditService::enregistrer($request, 'auth.deconnexion', [], $utilisateur, 'Utilisateur', $utilisateur?->id, 200);
+        if ($utilisateur) {
+            app(\App\Services\DisponibiliteService::class)->deconnexion($utilisateur);
+        }
 
         return response()->json(['message' => 'Déconnexion réussie.']);
     }

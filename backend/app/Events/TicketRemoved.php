@@ -15,6 +15,7 @@ class TicketRemoved implements ShouldBroadcastNow
     public function __construct(
         public readonly string $numero,
         public readonly ?string $removedAt = null,
+        public readonly ?string $cle = null,   // V1.2 : clé technique (voir TicketCalled)
     ) {}
 
     public function broadcastOn(): array
@@ -32,6 +33,7 @@ class TicketRemoved implements ShouldBroadcastNow
         return [
             'numero' => $this->numero,
             'removed_at' => $this->removedAt,
+            'cle' => $this->cle ?? $this->numero,
         ];
     }
 }

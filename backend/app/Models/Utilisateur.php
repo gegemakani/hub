@@ -135,6 +135,12 @@ class Utilisateur extends Authenticatable
 
     // ── Relations ─────────────────────────────────────────────────────────────
 
+    /** V1.2 — état de disponibilité métier (distinct de la connexion) */
+    public function disponibilite(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(DisponibiliteAgent::class, 'utilisateur_id');
+    }
+
     public function guichet(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Guichet::class);

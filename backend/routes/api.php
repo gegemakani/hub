@@ -3,6 +3,11 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AppelController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BorneAdminController;
+use App\Http\Controllers\BorneController;
+use App\Http\Controllers\DisponibiliteController;
+use App\Http\Controllers\PreenregistrementController;
+use App\Http\Controllers\SupervisionController;
 use App\Http\Controllers\DossierController;
 use App\Http\Controllers\DisplayQueueController;
 use App\Http\Controllers\DoublonController;
@@ -48,6 +53,15 @@ Route::get('display/queue/recent', [DisplayQueueController::class, 'index'])
     ->middleware('throttle:120,1')
     ->name('display.queue.recent');
 
+
+// ── V1.2 — Borne d'accueil (clé d'appareil, sans compte agent) ─────────────
+Route::prefix('borne')->name('borne.')
+    ->middleware(['borne', 'throttle:borne'])
+    ->group(function () {
+        Route::get('configuration',      [BorneController::class, 'configuration'])->name('configuration');
+        Route::post('preenregistrements', [BorneController::class, 'preenregistrer'])->name('preenregistrer');
+        Route::post('information',        [BorneController::class, 'information'])->name('information');
+    });
 
 Route::prefix('auth')
     ->name('auth.')
@@ -162,4 +176,48 @@ Route::middleware(['auth:sanctum', 'compte.actif', 'throttle:600,1', 'audit.admi
                 ->name('pdf');
             });
         });
+
+        // ── V1.2 — Présence technique et disponibilité EXPLICITE de l'agent ──
+        Route::post('presence', [DisponibiliteController::class, 'presence'])->name('presence');
+        Route::prefix('disponibilite')->name('disponibilite.')->group(function () {
+            Route::get('/',            [DisponibiliteController::class, 'show'])->name('show');
+            Route::post('disponible',  [DisponibiliteController::class, 'disponible'])->name('disponible');
+            Route::post('pause',       [DisponibiliteController::class, 'pause'])->name('pause');
+            Route::post('terminer',    [DisponibiliteController::class, 'terminer'])->name('terminer');
+        });
+
+        // ── V1.2 — Demandes préenregistrées (droits par guichet dans le service) ──
+        Route::prefix('preenregistrements')->name('preenregistrements.')
+            ->middleware('role:guichetier,superviseur,administrateur')
+            ->group(function () {
+                Route::get('/',                             [PreenregistrementController::class, 'index'])->name('index');
+                Route::get('/{preenregistrement}',          [PreenregistrementController::class, 'show'])->name('show');
+                Route::post('/{preenregistrement}/prendre-en-charge', [PreenregistrementController::class, 'prendreEnCharge'])->name('prendre_en_charge');
+                Route::post('/{preenregistrement}/appeler', [PreenregistrementController::class, 'appeler'])->name('appeler');
+                Route::get('/{preenregistrement}/appels',   [PreenregistrementController::class, 'appels'])->name('appels');
+                Route::post('/{preenregistrement}/liberer', [PreenregistrementController::class, 'liberer'])->name('liberer');
+                Route::post('/{preenregistrement}/cloturer', [PreenregistrementController::class, 'cloturer'])->name('cloturer');
+                Route::middleware('role:superviseur,administrateur')->group(function () {
+                    Route::post('/{preenregistrement}/reaffecter', [PreenregistrementController::class, 'reaffecter'])->name('reaffecter');
+                    Route::post('/{preenregistrement}/maintenir',  [PreenregistrementController::class, 'maintenir'])->name('maintenir');
+                });
+            });
+
+        // ── V1.2 — Supervision des guichets et des agents ──────────────────
+        Route::prefix('supervision')->name('supervision.')
+            ->middleware('role:superviseur,administrateur')
+            ->group(function () {
+                Route::get('guichets', [SupervisionController::class, 'guichets'])->name('guichets');
+                Route::post('agents/{utilisateur}/statut',    [SupervisionController::class, 'forcerStatut'])->name('agents.statut');
+                Route::get('agents/{utilisateur}/historique', [SupervisionController::class, 'historique'])->name('agents.historique');
+            });
+
+        // ── V1.2 — Bornes d'accueil (administrateur) ───────────────────────
+        Route::prefix('admin/bornes')->name('admin.bornes.')
+            ->middleware('role:administrateur')
+            ->group(function () {
+                Route::get('/',          [BorneAdminController::class, 'index'])->name('index');
+                Route::post('/',         [BorneAdminController::class, 'store'])->name('store');
+                Route::delete('/{borne}', [BorneAdminController::class, 'revoquer'])->name('revoquer');
+            });
     });

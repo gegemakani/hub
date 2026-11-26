@@ -23,6 +23,7 @@ class VerifierCompteActif
 
         if ($utilisateur && (! $utilisateur->actif || $utilisateur->trashed())) {
             $this->sessions->revoquerTout($utilisateur);
+            app(\App\Services\DisponibiliteService::class)->deconnexion($utilisateur, \App\Models\HistoriqueDisponibilite::ADMINISTRATEUR, motif: 'Compte inactif');
 
             if ($request->hasSession()) {
                 Auth::guard('web')->logout();

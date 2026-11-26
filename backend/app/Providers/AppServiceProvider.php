@@ -29,6 +29,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // V1.2 — Borne d'accueil : limite par borne (clé d'appareil), à défaut par IP
+        RateLimiter::for('borne', function ($request) {
+            $borne = $request->attributes->get('borne');
+
+            return Limit::perMinute((int) config('borne.limite_par_minute', 20))
+                ->by($borne ? 'borne:' . $borne->id : 'borne-ip:' . $request->ip());
+        });
+
         // ── Supprimer le wrapper "data" de JsonResource ────────────────────
         // Conservé ici car les controllers l'ajoutent manuellement.
         // JsonResource::withoutWrapping();
