@@ -208,6 +208,8 @@ Route::middleware(['auth:sanctum', 'compte.actif', 'throttle:600,1', 'audit.admi
             ->middleware('role:superviseur,administrateur')
             ->group(function () {
                 Route::get('guichets', [SupervisionController::class, 'guichets'])->name('guichets');
+                Route::get('statistiques', [SupervisionController::class, 'statistiques'])->name('statistiques');
+                Route::get('statistiques/export', [SupervisionController::class, 'exporter'])->name('statistiques.export');
                 Route::post('agents/{utilisateur}/statut',    [SupervisionController::class, 'forcerStatut'])->name('agents.statut');
                 Route::get('agents/{utilisateur}/historique', [SupervisionController::class, 'historique'])->name('agents.historique');
             });

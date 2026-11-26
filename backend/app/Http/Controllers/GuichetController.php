@@ -47,6 +47,7 @@ class GuichetController extends Controller
                 'id'                  => $g->id,
                 'numero'              => $g->numero,
                 'libelle'             => $g->libelle,
+                'type'                => $g->type,      // V1.2 : enrolement | information | autre
                 'actif'               => $g->actif,
                 'dossiers_count'      => $g->dossiers_count,
                 'dossiers_en_attente' => $g->dossiers_en_attente_count,
@@ -65,6 +66,7 @@ class GuichetController extends Controller
         $data = $request->validate([
             'numero'  => ['required', 'string', 'max:10', 'regex:/^[A-Z0-9\-]+$/', 'unique:guichets,numero'],
             'libelle' => ['required', 'string', 'max:100'],
+            'type'    => ['sometimes', Rule::in(Guichet::TYPES)],
             'actif'   => ['sometimes', 'boolean'],
         ], $this->messages());
 
@@ -89,6 +91,7 @@ class GuichetController extends Controller
         $data = $request->validate([
             'numero'  => ['sometimes', 'string', 'max:10', 'regex:/^[A-Z0-9\-]+$/', Rule::unique('guichets', 'numero')->ignore($guichet->id)],
             'libelle' => ['sometimes', 'string', 'max:100'],
+            'type'    => ['sometimes', Rule::in(Guichet::TYPES)],
             'actif'   => ['sometimes', 'boolean'],
         ], $this->messages());
 

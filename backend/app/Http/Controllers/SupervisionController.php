@@ -10,6 +10,10 @@ use App\Models\Utilisateur;
 use App\Services\AffectationService;
 use App\Services\DisponibiliteService;
 use App\Services\JournalAuditService;
+use App\Services\StatistiquePreenregistrementService;
+use App\Support\XlsxWriter;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +108,66 @@ class SupervisionController extends Controller
                 'origine' => $h->origine, 'motif' => $h->motif,
                 'auteur' => $h->auteur?->nom_complet, 'guichet' => $h->guichet?->numero,
             ])]);
+    }
+
+    /** GET /api/supervision/statistiques — tableau de bord des demandes préenregistrées */
+    public function statistiques(Request $request, StatistiquePreenregistrementService $stats): JsonResponse
+    {
+        $f = $stats->filtres($this->validerFiltres($request));
+
+        return response()->json(['filtres' => $f, 'genere_le' => now()->toIso8601String(), 'data' => $stats->calculer($f)]);
+    }
+
+    /** GET /api/supervision/statistiques/export?format=xlsx|pdf */
+    public function exporter(Request $request, StatistiquePreenregistrementService $stats): Response
+    {
+        $request->validate(['format' => ['required', Rule::in(['xlsx', 'pdf'])]]);
+        $f = $stats->filtres($this->validerFiltres($request));
+        $s = $stats->calculer($f);
+        $horodatage = now()->format('Ymd_His');
+
+        if ($request->format === 'pdf') {
+            return Pdf::loadView('pdf.accueil', ['s' => $s, 'f' => $f, 'genereLe' => now(), 'auteur' => $request->user()->nom_complet])
+                ->setPaper('a4', 'portrait')->setOption('isRemoteEnabled', false)
+                ->download("DGTT-accueil-{$horodatage}.pdf");
+        }
+
+        $i = $s['indicateurs'];
+        $libelles = ['total' => 'Total des demandes', 'permis_nouveau' => 'Nouveaux permis', 'permis_duplicata' => 'Duplicatas de permis',
+            'carte_grise_nouvelle' => 'Nouvelles cartes grises', 'carte_grise_duplicata' => 'Duplicatas de cartes grises',
+            'demandes_information' => "Demandes d'information", 'en_attente_affectation' => "En attente d'affectation",
+            'affectees' => 'Affectées', 'en_cours' => 'En cours', 'traitees' => 'Traitées', 'annulees' => 'Annulées', 'abandonnees' => 'Abandonnées',
+            'temps_moyen_attente_min' => "Temps moyen d'attente (min)", 'temps_moyen_prise_en_charge_min' => 'Temps moyen de prise en charge (min)',
+            'temps_moyen_traitement_min' => 'Temps moyen de traitement (min)'];
+        $chemin = tempnam(sys_get_temp_dir(), 'dgtt_accueil_');
+        (new XlsxWriter())
+            ->ajouterFeuille('Indicateurs', ['Indicateur', 'Valeur'], collect($libelles)->map(fn ($l, $k) => [$l, $i[$k] ?? ''])->values()->all())
+            ->ajouterFeuille('Par jour', ['Jour', 'Demandes', 'Traitées'], array_map(fn ($r) => array_values($r), $s['par_jour']))
+            ->ajouterFeuille('Par guichet', ['Guichet', 'Demandes', 'Traitées', 'Prise en charge (min)'], array_map(fn ($r) => array_values($r), $s['par_guichet']))
+            ->ajouterFeuille('Par agent', ['Agent', 'Traitées', 'Traitement (min)'], array_map(fn ($r) => array_values($r), $s['par_agent']))
+            ->ajouterFeuille('Demandes', ['Arrivée', 'Service', 'Type', 'Motif', 'Statut', 'Guichet', 'Affectée', 'Prise en charge', 'Traitée', 'Appels', 'Dossier', 'Agent'],
+                $stats->lignes($f)->map(fn ($r) => [
+                    (string) $r->created_at, $r->service, $r->type_demande, $r->motif_duplicata, $r->statut, $r->guichet,
+                    (string) $r->affectee_at, (string) $r->prise_en_charge_at, (string) $r->traitee_at, $r->nb_appels, $r->numero_dossier, $r->agent,
+                ])->all())
+            ->enregistrer($chemin);
+
+        return response()->download($chemin, "DGTT-accueil-{$horodatage}.xlsx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    private function validerFiltres(Request $request): array
+    {
+        return $request->validate([
+            'date_debut'   => ['nullable', 'date'],
+            'date_fin'     => ['nullable', 'date', 'after_or_equal:date_debut'],
+            'service'      => ['nullable', Rule::in(['permis', 'carte_grise'])],
+            'type_demande' => ['nullable', Rule::in(['nouveau', 'duplicata'])],
+            'guichet_id'   => ['nullable', 'integer'],
+            'agent_id'     => ['nullable', 'integer'],
+            'statut'       => ['nullable', Rule::in(P::STATUTS)],
+        ]);
     }
 
     private function agent(Utilisateur $u): array

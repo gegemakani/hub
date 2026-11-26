@@ -81,6 +81,11 @@ import type {
   StatFiltres,
   StatistiquesResponse,
   JournalEntree,
+  EtatDisponibilite,
+  Preenregistrement,
+  GuichetSupervision,
+  SyntheseSupervision,
+  StatistiquesAccueil,
 } from "@/types";
 
 // ── Auth ──────────────────────────────────────────────────────────────────
@@ -212,7 +217,7 @@ export const adminGuichetsApi = {
   create: (payload: { numero: string; libelle: string; actif?: boolean }) =>
     api.post<{ message: string; data: Guichet }>("/api/admin/guichets", payload),
 
-  update: (id: number, payload: Partial<{ numero: string; libelle: string; actif: boolean }>) =>
+  update: (id: number, payload: Partial<{ numero: string; libelle: string; actif: boolean; type: 'enrolement' | 'information' | 'autre' }>) =>
     api.put<{ message: string; data: Guichet }>(`/api/admin/guichets/${id}`, payload),
 };
 
@@ -253,4 +258,72 @@ export const statistiquesApi = {
 export const journalApi = {
   list: (params?: { page?: number; action?: string; date_debut?: string; date_fin?: string }) =>
     api.get<PaginatedResponse<JournalEntree>>("/api/admin/journal", { params }),
+};
+
+// ── V1.2 : disponibilité explicite de l'agent et présence technique ─────────
+
+export const disponibiliteApi = {
+  etat: () => api.get<EtatDisponibilite>("/api/disponibilite"),
+  /** Heartbeat : confirme la présence, n'active JAMAIS la disponibilité */
+  presence: () => api.post<EtatDisponibilite>("/api/presence"),
+  disponible: () => api.post<EtatDisponibilite>("/api/disponibilite/disponible"),
+  pause: (motif?: string) => api.post<EtatDisponibilite>("/api/disponibilite/pause", { motif }),
+  terminer: () => api.post<EtatDisponibilite>("/api/disponibilite/terminer"),
+};
+
+// ── V1.2 : demandes préenregistrées ─────────────────────────────────────────
+
+type ReponseDemande = { message: string; data: Preenregistrement };
+
+export const preenregistrementsApi = {
+  list: (params?: { statut?: string; search?: string; guichet_id?: number; a_reaffecter?: boolean; page?: number }) =>
+    api.get<{ data: Preenregistrement[]; meta: { current_page: number; last_page: number; total: number } }>(
+      "/api/preenregistrements", { params }),
+  get: (id: number) => api.get<{ data: Preenregistrement }>(`/api/preenregistrements/${id}`),
+  prendreEnCharge: (id: number) => api.post<ReponseDemande>(`/api/preenregistrements/${id}/prendre-en-charge`),
+  appeler: (id: number) =>
+    api.post<{ message: string; temps_reel: boolean; appel: { guichet: string; called_at: string }; data: Preenregistrement }>(
+      `/api/preenregistrements/${id}/appeler`),
+  appels: (id: number) => api.get<{ data: { guichet: string; agent: string | null; called_at: string }[] }>(`/api/preenregistrements/${id}/appels`),
+  liberer: (id: number, motif?: string) => api.post<ReponseDemande>(`/api/preenregistrements/${id}/liberer`, { motif }),
+  cloturer: (id: number, statut: "annulee" | "abandonnee", motif: string) =>
+    api.post<ReponseDemande>(`/api/preenregistrements/${id}/cloturer`, { statut, motif }),
+  reaffecter: (id: number, payload: { guichet_id?: number | null; agent_id?: number | null; motif: string }) =>
+    api.post<ReponseDemande>(`/api/preenregistrements/${id}/reaffecter`, payload),
+  maintenir: (id: number, motif: string) => api.post<ReponseDemande>(`/api/preenregistrements/${id}/maintenir`, { motif }),
+};
+
+// ── V1.2 : supervision des guichets et des agents ───────────────────────────
+
+export const supervisionApi = {
+  guichets: () => api.get<{ data: GuichetSupervision[]; synthese: SyntheseSupervision }>("/api/supervision/guichets"),
+  forcerStatut: (utilisateurId: number, statut: string, motif: string) =>
+    api.post(`/api/supervision/agents/${utilisateurId}/statut`, { statut, motif }),
+  statistiques: (filtres: Record<string, string | number | undefined>) =>
+    api.get<{ filtres: Record<string, string | null>; genere_le: string; data: StatistiquesAccueil }>(
+      "/api/supervision/statistiques", { params: nettoyerFiltres(filtres as StatFiltres) }),
+  exporter: async (filtres: Record<string, string | number | undefined>, format: "xlsx" | "pdf") => {
+    const response = await api.get("/api/supervision/statistiques/export", {
+      params: { ...nettoyerFiltres(filtres as StatFiltres), format }, responseType: "blob", timeout: 120_000,
+    });
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = `DGTT-accueil-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.${format}`;
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    window.URL.revokeObjectURL(url);
+  },
+  historique: (utilisateurId: number) =>
+    api.get<{ data: { date: string; ancien_statut: string | null; nouveau_statut: string; origine: string; motif: string | null; auteur: string | null; guichet: string | null }[] }>(
+      `/api/supervision/agents/${utilisateurId}/historique`),
+};
+
+// ── V1.2 : bornes d'accueil (administrateur) ────────────────────────────────
+
+export const bornesAdminApi = {
+  list: () => api.get<{ data: { id: number; nom: string; cle_apercu: string; active: boolean; derniere_utilisation_at: string | null; revoquee_at: string | null; created_at: string }[] }>("/api/admin/bornes"),
+  create: (nom: string) => api.post<{ message: string; data: { id: number; nom: string; cle: string } }>("/api/admin/bornes", { nom }),
+  revoquer: (id: number) => api.delete<{ message: string }>(`/api/admin/bornes/${id}`),
 };

@@ -7,10 +7,11 @@ import { useAuth } from '@/hooks/useAuth'
 import {
   LayoutDashboard, FolderOpen, LogOut, Truck,
   ClipboardCheck, ChevronRight, UserCog, PackageCheck, BarChart3, PhoneCall,
-  PieChart, Store, ScrollText,
+  PieChart, Store, ScrollText, Inbox, Activity, MonitorSmartphone,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/components/NotificationBell'
+import DisponibiliteAgent from '@/components/DisponibiliteAgent'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Utilisateur } from '@/types'
@@ -27,6 +28,18 @@ const navItems = [
     label: 'Dossiers',
     icon: FolderOpen,
     roles: ['guichetier', 'validateur', 'superviseur', 'administrateur'],
+  },
+  {
+    href: '/preenregistrements',
+    label: 'Demandes préenregistrées',
+    icon: Inbox,
+    roles: ['guichetier', 'superviseur', 'administrateur'],
+  },
+  {
+    href: '/supervision',
+    label: 'Supervision accueil',
+    icon: Activity,
+    roles: ['superviseur', 'administrateur'],
   },
   {
     href: '/validations',
@@ -62,6 +75,12 @@ const navItems = [
     href: '/admin/guichets',
     label: 'Guichets',
     icon: Store,
+    roles: ['administrateur'],
+  },
+  {
+    href: '/admin/bornes',
+    label: "Bornes d'accueil",
+    icon: MonitorSmartphone,
     roles: ['administrateur'],
   },
   {
@@ -199,7 +218,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main */}
       <main className="flex-1 ml-64 min-h-screen">
         <div className="max-w-7xl mx-auto p-6">
-          <div className="flex items-center justify-end mb-5">
+          <div className="flex items-center justify-end gap-4 mb-5">
+            {/* V1.2 : disponibilité explicite (agents de guichet uniquement) */}
+            <div className="flex-1 min-w-0"><DisponibiliteAgent /></div>
             <NotificationBell />
           </div>
           {children}

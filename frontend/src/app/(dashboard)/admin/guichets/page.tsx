@@ -65,6 +65,7 @@ export default function GuichetsPage() {
 
   async function enregistrer() {
     if (!edition) return
+    // (V1.2 : le type de guichet se modifie directement dans la colonne « Type »)
     setEnCours(true)
     try {
       const { data } = await adminGuichetsApi.update(edition.id, { numero: edition.numero, libelle: edition.libelle })
@@ -75,6 +76,17 @@ export default function GuichetsPage() {
       toast.error(messageErreur(err, 'Modification impossible.'))
     } finally {
       setEnCours(false)
+    }
+  }
+
+  /** V1.2 — Type du guichet pour la borne d'accueil */
+  async function changerType(g: GuichetAdmin, type: 'enrolement' | 'information' | 'autre') {
+    try {
+      await adminGuichetsApi.update(g.id, { type })
+      toast.success(`Guichet ${g.numero} : type mis à jour.`)
+      charger()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Modification impossible.')
     }
   }
 
@@ -123,6 +135,7 @@ export default function GuichetsPage() {
             <tr>
               <th className="px-5 py-2 text-left font-medium">Numéro</th>
               <th className="px-3 py-2 text-left font-medium">Libellé</th>
+              <th className="px-3 py-2 text-left font-medium">Type (borne)</th>
               <th className="px-3 py-2 text-right font-medium">Agents</th>
               <th className="px-3 py-2 text-right font-medium">Dossiers</th>
               <th className="px-3 py-2 text-right font-medium">En attente</th>
@@ -147,6 +160,15 @@ export default function GuichetsPage() {
                     {enEdition
                       ? <input className="input py-1" maxLength={100} value={edition.libelle} onChange={e => setEdition({ ...edition, libelle: e.target.value })} />
                       : g.libelle}
+                  </td>
+                  <td className="px-3 py-2">
+                    {/* V1.2 : enrôlement = rotation de la borne ; information = demandes de renseignement (G07) ; autre = hors borne */}
+                    <select value={g.type ?? 'enrolement'} onChange={e => changerType(g, e.target.value as 'enrolement' | 'information' | 'autre')}
+                      className="select py-1 text-xs">
+                      <option value="enrolement">Enrôlement (rotation)</option>
+                      <option value="information">Information</option>
+                      <option value="autre">Hors borne</option>
+                    </select>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{g.agents_count}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{g.dossiers_count}</td>

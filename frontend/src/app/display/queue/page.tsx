@@ -41,9 +41,10 @@ const GUICHET_PALETTE = [
 type TicketStatus = 'active' | 'en_cours' | 'traite'
 
 interface Ticket {
-  id: string        // = numero dossier (clé stable pour dédoublonnage)
+  id: string        // clé technique stable : numéro de dossier, ou « pre-{id} » (V1.2, borne) — jamais affichée
   numero: string
   nom: string
+  annonce?: string  // V1.2 : civilité + nom annoncés (demandes de la borne)
   guichet: string
   priorite: boolean
   calledAt: number
@@ -53,6 +54,8 @@ interface Ticket {
 
 interface IncomingCallPayload {
   numero: string
+  cle?: string | null      // V1.2 : identité de l'appel (pre-{id} pour la borne)
+  annonce?: string | null  // V1.2 : texte annoncé (« Monsieur Jean DUPONT »)
   nom: string
   guichet: string | number
   priorite?: boolean
@@ -61,6 +64,7 @@ interface IncomingCallPayload {
 
 interface IncomingRemovalPayload {
   numero: string
+  cle?: string | null
   removed_at?: string | null
 }
 
@@ -314,7 +318,7 @@ export default function QueueDisplayPage() {
     ttsPlayingRef.current = true
 
     const ctx = audioCtxRef.current
-    const nomLisible = ticket.nom
+    const nomLisible = (ticket.annonce || ticket.nom)
       .toLowerCase()
       .replace(/\b\w/g, c => c.toUpperCase())
     const msg = `${nomLisible}, veuillez vous rendre ${guichetDestination(ticket.guichet)}`
@@ -356,9 +360,11 @@ export default function QueueDisplayPage() {
   const handleNewTicket = useCallback((data: IncomingCallPayload, silent = false) => {
     const parsedCalledAt = data.called_at ? Date.parse(data.called_at) : NaN
     const calledAt = Number.isFinite(parsedCalledAt) ? parsedCalledAt : Date.now()
-    const lastSeen = lastCallAtByIdRef.current.get(data.numero)
+    const cle = data.cle || data.numero
+    if (!cle) return
+    const lastSeen = lastCallAtByIdRef.current.get(cle)
     if (typeof lastSeen === 'number' && calledAt <= lastSeen) return
-    lastCallAtByIdRef.current.set(data.numero, calledAt)
+    lastCallAtByIdRef.current.set(cle, calledAt)
 
     // V1.1 : plus de remise à zéro à minuit (les dossiers non remis restent affichés).
     // Le compteur d'ordre ne repart à zéro que lorsque l'écran est vide.
@@ -366,18 +372,19 @@ export default function QueueDisplayPage() {
 
     // Attribue le numéro d'ordre (stable si rappel du même usager)
     let displayNum: number
-    if (callOrderRef.current.has(data.numero)) {
-      displayNum = callOrderRef.current.get(data.numero)!
+    if (callOrderRef.current.has(cle)) {
+      displayNum = callOrderRef.current.get(cle)!
     } else {
       dailyCounterRef.current += 1
       displayNum = dailyCounterRef.current
-      callOrderRef.current.set(data.numero, displayNum)
+      callOrderRef.current.set(cle, displayNum)
     }
 
     const ticket: Ticket = {
-      id: data.numero,           // clé stable = numéro dossier
+      id: cle,                   // clé stable (jamais affichée)
       numero: data.numero,
       nom: data.nom,
+      annonce: data.annonce ?? undefined,
       guichet: String(data.guichet),
       priorite: data.priorite ?? false,
       calledAt,
@@ -386,7 +393,7 @@ export default function QueueDisplayPage() {
     }
 
     // Supprime l'ancienne entrée si présente, insère à sa place chronologique
-    setTickets(prev => [ticket, ...prev.filter(t => t.id !== data.numero)]
+    setTickets(prev => [ticket, ...prev.filter(t => t.id !== cle)]
       .sort((a, b) => b.calledAt - a.calledAt)
       .slice(0, MAX_TICKETS))
 
@@ -421,16 +428,17 @@ export default function QueueDisplayPage() {
   }, [])
 
   const handleTicketRemoved = useCallback((data: IncomingRemovalPayload) => {
-    if (!data?.numero) return
+    const cle = data?.cle || data?.numero
+    if (!cle) return
 
     setTickets(prev => {
-      const next = prev.filter(t => t.id !== data.numero)
+      const next = prev.filter(t => t.id !== cle)
       setLatestTicket(next[0] ?? null)
       return next
     })
 
-    ttsQueueRef.current = ttsQueueRef.current.filter(t => t.id !== data.numero)
-    lastCallAtByIdRef.current.delete(data.numero)
+    ttsQueueRef.current = ttsQueueRef.current.filter(t => t.id !== cle)
+    lastCallAtByIdRef.current.delete(cle)
   }, [])
 
   useEffect(() => {
@@ -525,7 +533,7 @@ export default function QueueDisplayPage() {
         const rows = payload.data
 
         // 1. Retire ce qui a été remis (ou n'est plus en attente) pendant une coupure WS
-        reconcileWithServer(new Set(rows.map(r => r.numero)))
+        reconcileWithServer(new Set(rows.map(r => r.cle || r.numero)))
 
         // 2. Ajoute les appels manquants ; seuls les appels récents sont annoncés
         rows

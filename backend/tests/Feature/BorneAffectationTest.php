@@ -500,6 +500,57 @@ class BorneAffectationTest extends TestCase
         $this->assertTrue(\App\Models\JournalAudit::where('action', 'supervision.statut_agent')->exists());
     }
 
+    // ── 15. Tableau de bord et administration des bornes ────────────────────
+
+    public function test_tableau_de_bord_calcule_sur_les_donnees_reelles_et_exporte(): void
+    {
+        $u = $this->agent('G01');
+        $this->borne();
+        $this->borne(['service' => 'carte_grise', 'type_demande' => 'duplicata', 'motif_duplicata' => 'vol']);
+        $p = P::where('service', 'permis')->latest('id')->first();
+        Sanctum::actingAs($u);
+        $this->postJson("/api/preenregistrements/{$p->id}/prendre-en-charge")->assertOk();
+        $this->creerDossier($p)->assertCreated();
+        $this->guichetNumero('G07', Guichet::TYPE_INFORMATION);
+        $this->withHeader('X-Borne-Cle', $this->cle)->postJson('/api/borne/information')->assertOk();
+
+        Sanctum::actingAs($this->utilisateur('superviseur'));
+        $r = $this->getJson('/api/supervision/statistiques')->assertOk();
+        $r->assertJsonPath('data.indicateurs.total', 2)
+            ->assertJsonPath('data.indicateurs.permis_nouveau', 1)
+            ->assertJsonPath('data.indicateurs.carte_grise_duplicata', 1)
+            ->assertJsonPath('data.indicateurs.traitees', 1)
+            ->assertJsonPath('data.indicateurs.affectees', 1)
+            ->assertJsonPath('data.indicateurs.demandes_information', 1);
+        $this->assertNotNull($r->json('data.indicateurs.temps_moyen_traitement_min'));
+        $this->getJson('/api/supervision/statistiques?service=carte_grise')->assertJsonPath('data.indicateurs.total', 1);
+
+        $x = $this->get('/api/supervision/statistiques/export?format=xlsx')->assertOk();
+        $this->assertStringStartsWith('PK', $x->streamedContent() ?: file_get_contents($x->baseResponse->getFile()->getPathname()));
+        $this->get('/api/supervision/statistiques/export?format=pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        Sanctum::actingAs($this->utilisateur('guichetier'));
+        $this->getJson('/api/supervision/statistiques')->assertForbidden();
+    }
+
+    public function test_administration_des_bornes_cle_affichee_une_fois_et_revocation(): void
+    {
+        Sanctum::actingAs($this->utilisateur('administrateur'));
+        $cle = $this->postJson('/api/admin/bornes', ['nom' => 'Hall principal'])->assertCreated()->json('data.cle');
+        $this->assertSame(48, strlen($cle));
+        $liste = $this->getJson('/api/admin/bornes')->assertOk()->json('data');
+        $this->assertStringNotContainsString($cle, json_encode($liste), "La clé n'est jamais réaffichée");
+        $this->assertSame(Borne::empreinte($cle), Borne::where('nom', 'Hall principal')->value('cle_hash'));
+
+        $this->withHeader('X-Borne-Cle', $cle)->getJson('/api/borne/configuration')->assertOk()->assertJsonPath('borne', 'Hall principal');
+        $id = Borne::where('nom', 'Hall principal')->value('id');
+        $this->deleteJson("/api/admin/bornes/{$id}")->assertOk();
+        $this->withHeader('X-Borne-Cle', $cle)->getJson('/api/borne/configuration')->assertUnauthorized();
+
+        Sanctum::actingAs($this->utilisateur('superviseur'));
+        $this->getJson('/api/admin/bornes')->assertForbidden();
+    }
+
     // ── Outil : création du dossier officiel depuis la demande ──────────────
 
     private function creerDossier(P $p)

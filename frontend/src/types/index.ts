@@ -271,6 +271,7 @@ export interface StatistiquesResponse {
 // ── Administration (V1.1) ─────────────────────────────────────────────────
 
 export interface GuichetAdmin extends Guichet {
+  type?:               'enrolement' | 'information' | 'autre'   // V1.2 : rôle dans la borne
   dossiers_count:      number
   dossiers_en_attente: number
   agents_count:        number
@@ -426,4 +427,93 @@ export interface DashboardStats {
   rejetes:        number
   total_usagers:  number
   remises:        number
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// V1.2 — Borne, préenregistrement, disponibilité des agents
+// ────────────────────────────────────────────────────────────────────────────
+
+export type StatutDisponibilite = 'connecte_non_disponible' | 'disponible' | 'occupe' | 'en_pause' | 'deconnecte'
+
+export interface EtatDisponibilite {
+  concerne:         boolean
+  statut:           StatutDisponibilite
+  statut_libelle:   string
+  depuis:           string | null
+  presence_recente: boolean
+  heartbeat:        number
+  guichet:          { id: number; numero: string; libelle: string; type: string } | null
+  demandes:         { affectees: number; en_cours: number | null }
+}
+
+export type StatutPreenregistrement =
+  | 'en_attente_affectation' | 'affectee' | 'en_cours' | 'appelee' | 'traitee' | 'annulee' | 'abandonnee'
+
+export interface UsagerCorrespondant {
+  id: number; nom: string; prenom: string | null; telephone: string | null; adresse: string | null
+  numero_cni: string | null; date_naissance: string | null; meme_telephone: boolean
+}
+
+export interface Preenregistrement {
+  id:                 number   // identifiant technique interne — jamais présenté comme un ticket
+  civilite:           'monsieur' | 'madame'
+  civilite_libelle:   string | null
+  nom:                string
+  prenom:             string
+  telephone:          string
+  adresse:            string
+  service:            'permis' | 'carte_grise'
+  service_libelle:    string
+  type_demande:       'nouveau' | 'duplicata'
+  type_service:       string
+  motif_duplicata:    string | null
+  motif_libelle:      string | null
+  motif_precision:    string | null
+  motif_texte:        string | null
+  statut:             StatutPreenregistrement
+  a_reaffecter:       boolean
+  guichet:            { id: number; numero: string; libelle: string } | null
+  agent:              { id: number; nom_complet: string } | null
+  usager_id:          number | null
+  dossier:            { id: number; numero_dossier?: string } | null
+  nb_appels:          number
+  dernier_appel_at:   string | null
+  arrivee_at:         string
+  affectee_at:        string | null
+  prise_en_charge_at: string | null
+  traitee_at:         string | null
+  evenements?: { evenement: string; ancien_statut: string | null; nouveau_statut: string; auteur: string | null; details: Record<string, unknown> | null; date: string }[]
+  affectations?: { guichet: string; agent: string | null; mode: string; motif: string | null; auteur: string; debut: string; fin: string | null }[]
+  usagers_correspondants?: UsagerCorrespondant[]
+}
+
+export interface AgentSupervision {
+  id: number; nom_complet: string; role: string
+  connexion: 'connecte' | 'deconnecte'
+  statut: StatutDisponibilite; statut_libelle: string
+  depuis: string | null; derniere_activite: string | null
+}
+
+export interface GuichetSupervision {
+  id: number; numero: string; libelle: string; type: string; actif: boolean; eligible: boolean
+  demandes: { affectees: number; en_cours: number; traitees_jour: number; a_reaffecter: number }
+  agents: AgentSupervision[]
+}
+
+export interface SyntheseSupervision {
+  disponibles: number; non_disponibles: number; occupes: number; en_pause: number
+  guichets_eligibles: number; en_attente_affectation: number; a_reaffecter: number
+}
+
+export interface StatistiquesAccueil {
+  indicateurs: {
+    total: number; permis_nouveau: number; permis_duplicata: number; carte_grise_nouvelle: number; carte_grise_duplicata: number
+    demandes_information: number; en_attente_affectation: number; affectees: number; en_cours: number; traitees: number
+    annulees: number; abandonnees: number
+    temps_moyen_attente_min: number | null; temps_moyen_prise_en_charge_min: number | null; temps_moyen_traitement_min: number | null
+  }
+  agents: { disponibles: number; non_disponibles: number; occupes: number; en_pause: number; guichets_disponibles: number }
+  par_jour: { jour: string; total: number; traitees: number }[]
+  par_guichet: { guichet: string; total: number; traitees: number; temps_prise_en_charge_min: number | null }[]
+  par_agent: { agent: string; traitees: number; temps_traitement_min: number | null }[]
 }
