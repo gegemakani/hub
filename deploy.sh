@@ -61,7 +61,12 @@ if ! openssl x509 -in "$CERTS/fullchain.pem" -noout -checkend $((30 * 86400)) > 
 fi
 
 # ── 2. Protection de la base existante ────────────────────────────────────────
+BASE_EXISTANTE=0
 if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
+  N=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qtAX -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = '"'"'public'"'"' AND table_name = '"'"'migrations'"'"'"' 2>/dev/null | tr -d '\r' || echo 0)
+  [ "${N:-0}" = "1" ] && BASE_EXISTANTE=1
+fi
+if [ "$BASE_EXISTANTE" -eq 1 ]; then
   CONF_SAUVEGARDE="${DGTT_SAUVEGARDE_CONF:-/etc/dgtt-hub/sauvegarde.conf}"
   if [ -f "$CONF_SAUVEGARDE" ] || [ -n "${CLE_PUBLIQUE:-}" ]; then
     echo "==> Sauvegarde COMPLÈTE CHIFFRÉE avant mise à jour…"
@@ -101,7 +106,6 @@ docker compose build
 echo ""
 echo "==> Démarrage de la base de données…"
 docker compose up -d db
-docker compose wait db 2>/dev/null || true
 for _ in $(seq 1 30); do
   docker compose exec -T db pg_isready -q && break
   sleep 2
