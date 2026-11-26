@@ -74,7 +74,8 @@ export default function BornePage() {
       const { data } = await client(c).get('/api/borne/configuration')
       setConfig(data); setCle(c)
       try { localStorage.setItem(CLE_STOCKAGE, c) } catch {}
-      setEtape('accueil')
+      // Ne jamais interrompre un parcours en cours si la configuration arrive tardivement
+      setEtape((e) => (e === 'configuration' ? 'accueil' : e))
       return true
     } catch {
       setEtape('configuration')
@@ -84,7 +85,7 @@ export default function BornePage() {
 
   useEffect(() => {
     const c = lireCle()
-    if (c) verifierCle(c); else setEtape('configuration')
+    if (c) { setCle(c); verifierCle(c) } else setEtape('configuration')
   }, [verifierCle])
 
   // ── Réinitialisation complète (effacement des données personnelles) ───────

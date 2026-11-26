@@ -16,6 +16,12 @@ import { cn } from '@/lib/utils'
  * qu'il n'a pas cliqué sur « PASSER EN DISPONIBLE ». Le heartbeat (présence
  * technique) ne modifie jamais ce statut.
  */
+/** Événement navigateur émis après une action qui modifie l'état de l'agent */
+export const SIGNAL_DISPONIBILITE = 'dgtt:disponibilite'
+export function signalerDisponibilite() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SIGNAL_DISPONIBILITE))
+}
+
 const STYLES: Record<StatutDisponibilite, { fond: string; texte: string; point: string }> = {
   disponible:              { fond: 'bg-green-50 border-green-300',  texte: 'text-green-800',  point: 'bg-green-500' },
   occupe:                  { fond: 'bg-blue-50 border-blue-300',    texte: 'text-blue-800',   point: 'bg-blue-500' },
@@ -45,6 +51,13 @@ export default function DisponibiliteAgent({ onDemandesChange }: { onDemandesCha
     document.addEventListener('visibilitychange', auRetour)
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', auRetour) }
   }, [heartbeat, etat?.heartbeat])
+
+  // Signal local : une action de cette page a changé l'état (prise en charge, dossier créé…)
+  useEffect(() => {
+    const surSignal = () => heartbeat()
+    window.addEventListener(SIGNAL_DISPONIBILITE, surSignal)
+    return () => window.removeEventListener(SIGNAL_DISPONIBILITE, surSignal)
+  }, [heartbeat])
 
   // Temps réel : changements d'état et nouvelles demandes sur le canal privé du guichet
   const guichetId = etat?.guichet?.id

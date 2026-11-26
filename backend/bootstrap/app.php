@@ -30,7 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // session HttpOnly + protection CSRF. Les autres clients restent en Bearer.
         $middleware->group('api', [
             \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
-            'throttle:60,1',
+            // V1.2 : limiteur nommé « api » (600/min par agent authentifié, 60/min par IP sinon)
+            'throttle:api',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ]);
 

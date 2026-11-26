@@ -11,6 +11,7 @@ import { preenregistrementsApi, supervisionApi } from '@/lib/api'
 import { createEcho } from '@/lib/echo'
 import { useAuth } from '@/hooks/useAuth'
 import { Modal } from '@/components/ui/Modal'
+import { signalerDisponibilite } from '@/components/DisponibiliteAgent'
 import { cn, formatDateTime } from '@/lib/utils'
 import { STATUT_PRE_COLORS, STATUT_PRE_LABELS, EVENEMENT_LABELS, demandeLibelle } from '@/lib/preenregistrement'
 import type { GuichetSupervision, Preenregistrement, StatutPreenregistrement } from '@/types'
@@ -103,6 +104,7 @@ export default function PreenregistrementsPage() {
       if (data.message) toast.success(data.message)
       if (data.data) setSelection((s) => (s ? { ...s, ...data.data } : s))
       charger()
+      signalerDisponibilite()   // prise en charge, libération, clôture : l'état de l'agent a pu changer
       ensuite?.(data.data)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Action impossible.')

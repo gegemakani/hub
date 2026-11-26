@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { ArrowLeft, Car, FileText, User, IdCard, Volume2, Loader2, Inbox, UserCheck, UserPlus } from 'lucide-react'
 import { formatDateTime } from '@/lib/utils'
 import type { Preenregistrement, UsagerCorrespondant } from '@/types'
+import { signalerDisponibilite } from '@/components/DisponibiliteAgent'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 const ALL_CATEGORIES = ['A', 'A1', 'B', 'C', 'D', 'E', 'F', 'G'] as const
@@ -204,6 +205,7 @@ export default function NouveauDossierPage() {
       }
 
       const res = await api.post('/api/dossiers', payload)
+      if (demande) signalerDisponibilite()   // fin du traitement : l'agent n'est plus occupé
       toast.success(`Dossier ${res.data.data?.numero_dossier ?? ''} créé avec succès`)
       router.push(`/dossiers/${res.data.data?.id}`)
     } catch (err: any) {

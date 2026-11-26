@@ -25,8 +25,13 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
         // ── Rate limiters ─────────────────────────────────────────────────
+        // V1.2 : le temps réel (présence, rafraîchissements) dépasse 60 requêtes/min
+        // pour un poste actif ; l'utilisateur authentifié dispose de 600/min, l'anonyme
+        // reste à 60/min par IP (connexion, borne et synthèse vocale ont leurs propres limites).
         RateLimiter::for('api', function ($request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            return $request->user()
+                ? Limit::perMinute(600)->by('utilisateur:' . $request->user()->id)
+                : Limit::perMinute(60)->by('ip:' . $request->ip());
         });
 
         // V1.2 — Borne d'accueil : limite par borne (clé d'appareil), à défaut par IP

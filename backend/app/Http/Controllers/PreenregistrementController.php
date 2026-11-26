@@ -108,7 +108,7 @@ class PreenregistrementController extends Controller
 
         return response()->json([
             'message'    => $tempsReel
-                ? "{$p->nomAnnonce()} est appelé(e) au guichet {$appel->guichet}."
+                ? "{$p->nomAnnonce()} est appelé(e) — {$appel->guichet}."
                 : "Appel enregistré. Service temps réel indisponible : l'écran l'affichera sous quelques secondes.",
             'temps_reel' => $tempsReel,
             'appel'      => ['id' => $appel->id, 'guichet' => $appel->guichet, 'called_at' => $appel->called_at->toIso8601String()],
