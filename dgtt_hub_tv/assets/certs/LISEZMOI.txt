@@ -1,0 +1,13 @@
+DGTT HUB TV — Autorité de certification interne (V1.2)
+
+Si le serveur DGTT Hub utilise un certificat émis par l'autorité interne
+(réseau local sans nom de domaine public), copier ici, AVANT de compiler l'APK,
+le certificat PUBLIC de l'autorité :
+
+    dgtt_hub_tv/assets/certs/dgtt-ca.pem      (copie de <pki>/ca.crt)
+
+Ne JAMAIS placer ici la clé privée de l'autorité (ca.key) ni la clé du serveur.
+
+Sans ce fichier, l'application ne fait confiance qu'aux autorités publiques
+(Let's Encrypt, etc.). Dans tous les cas, un certificat invalide, expiré ou
+émis pour un autre nom est refusé : la vérification n'est jamais désactivée.

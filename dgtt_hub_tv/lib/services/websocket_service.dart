@@ -27,8 +27,21 @@ class WebSocketService {
       : _fabrique = fabrique ?? _fabriqueParDefaut,
         _delais = delais ?? AppConfig.delaisReconnexion;
 
-  static WebSocketChannel _fabriqueParDefaut(Uri url) =>
-      IOWebSocketChannel.connect(url, connectTimeout: AppConfig.timeoutConnexionWs);
+  static WebSocketChannel _fabriqueParDefaut(Uri url) => IOWebSocketChannel.connect(
+        url,
+        connectTimeout: AppConfig.timeoutConnexionWs,
+        // V1.2 : Reverb n'accepte que les origines autorisées (REVERB_ALLOWED_ORIGINS)
+        headers: {'Origin': origineDepuis(url)},
+      );
+
+  /// Origine HTTP(S) équivalente à l'adresse WebSocket (wss → https, ws → http).
+  @visibleForTesting
+  static String origineDepuis(Uri url) {
+    final schema = url.scheme == 'wss' ? 'https' : 'http';
+    final defaut = schema == 'https' ? 443 : 80;
+    final port = (url.hasPort && url.port != defaut) ? ':${url.port}' : '';
+    return '$schema://${url.host}$port';
+  }
 
   final FabriqueCanal _fabrique;
   final List<Duration> _delais;

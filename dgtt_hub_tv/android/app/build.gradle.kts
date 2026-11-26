@@ -24,10 +24,44 @@ if (signatureDisponible) {
 //   flutter build apk --release -Pdgtt.allowCleartext=true
 val autoriserHttp = (project.findProperty("dgtt.allowCleartext") as String?)?.toBoolean() ?: false
 
+// ── V1.2 : autorité de certification interne (HTTPS sur le réseau local) ─────
+// Si assets/certs/dgtt-ca.pem est présent, il est déclaré comme autorité de
+// confiance SUPPLÉMENTAIRE dans network_security_config (lecture audio native).
+// Les autorités du système restent reconnues ; aucune vérification n'est désactivée.
+// Le même fichier est chargé côté Dart par CertificatsService (REST + WSS).
+val autoriteInterne = file("../../assets/certs/dgtt-ca.pem")
+val avecAutoriteInterne = autoriteInterne.exists() &&
+    autoriteInterne.readText().contains("-----BEGIN CERTIFICATE-----")
+val resGeneres = layout.buildDirectory.dir("generated/res/dgtt-securite").get().asFile
+run {
+    resGeneres.deleteRecursively()
+    File(resGeneres, "xml").mkdirs()
+    if (avecAutoriteInterne) {
+        File(resGeneres, "raw").mkdirs()
+        autoriteInterne.copyTo(File(resGeneres, "raw/dgtt_ca.pem"), overwrite = true)
+    }
+    val ancre = if (avecAutoriteInterne) "\n            <certificates src=\"@raw/dgtt_ca\" />" else ""
+    File(resGeneres, "xml/network_security_config.xml").writeText(
+        """
+        |<?xml version="1.0" encoding="utf-8"?>
+        |<!-- Généré par build.gradle.kts (V1.2) — ne pas modifier à la main -->
+        |<network-security-config>
+        |    <base-config cleartextTrafficPermitted="$autoriserHttp">
+        |        <trust-anchors>
+        |            <certificates src="system" />$ancre
+        |        </trust-anchors>
+        |    </base-config>
+        |</network-security-config>
+        |""".trimMargin()
+    )
+}
+
 android {
     namespace = "cg.gouv.dgtt.dgtt_hub_tv"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
+    sourceSets["main"].res.srcDir(resGeneres)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
+import 'services/certificats_service.dart';
 import 'utils/error_handler.dart';
 
 /// DGTT HUB TV — affichage de la file d'attente des usagers (Android TV).
@@ -12,6 +13,9 @@ void main() {
   runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
     ErrorHandler.installer();
+
+    // V1.2 : autorité de certification interne (HTTPS / WSS sur le réseau local)
+    await CertificatsService.installerAutoriteInterne();
 
     try {
       await initializeDateFormatting('fr_FR');
