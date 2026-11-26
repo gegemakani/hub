@@ -105,7 +105,10 @@ class _Appel extends StatelessWidget {
             SizedBox(width: 24 * e),
             Expanded(
               child: Text(
-                'Dossier ${ticket.numero}  ·  ${DateFormatter.heure(ticket.calledAt)}',
+                // V1.2 : aucun numéro pour les usagers de la borne (appel par le nom)
+                ticket.numeroDossier.isNotEmpty
+                    ? 'Dossier ${ticket.numeroDossier}  ·  ${DateFormatter.heure(ticket.calledAt)}'
+                    : DateFormatter.heure(ticket.calledAt),
                 textAlign: TextAlign.right,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

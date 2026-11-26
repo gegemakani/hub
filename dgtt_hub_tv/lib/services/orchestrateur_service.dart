@@ -129,7 +129,9 @@ class OrchestrateurService with WidgetsBindingObserver {
       case TypeEvenementFile.appel:
         file.surAppel(evenement.donnees);
       case TypeEvenementFile.retrait:
-        final numero = evenement.donnees['numero']?.toString();
+        // V1.2 : identité = « cle » (pre-{id} pour la borne), à défaut le numéro de dossier
+        final cle = evenement.donnees['cle']?.toString();
+        final numero = (cle != null && cle.isNotEmpty) ? cle : evenement.donnees['numero']?.toString();
         if (numero != null && numero.isNotEmpty) file.surRetrait(numero);
     }
   }
@@ -161,7 +163,8 @@ class OrchestrateurService with WidgetsBindingObserver {
   }
 
   Future<void> _parler(TicketModel ticket) {
-    final texte = GuichetUtils.texteAnnonce(ticket.nom, ticket.guichet);
+    // V1.2 : « Monsieur Jean Dupont, veuillez vous rendre au guichet 3. »
+    final texte = GuichetUtils.texteAnnonce(ticket.annonce ?? ticket.nom, ticket.guichet);
     return audio.annoncer(texte, urlSecours: config.urlTts(texte));
   }
 
