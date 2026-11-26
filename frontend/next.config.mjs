@@ -2,6 +2,9 @@
 const nextConfig = {
   transpilePackages: ['pdfjs-dist'],
 
+  // V1.2 : ne pas annoncer la technologie utilisée (en-tête X-Powered-By)
+  poweredByHeader: false,
+
   webpack: (config) => {
     // pdfjs-dist tente de require('canvas') côté serveur — on l'ignore côté client
     config.resolve.alias['canvas'] = false
