@@ -1,0 +1,116 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# DGTT Hub V1.2 — Passerelle HTTPS unique (seul service exposé sur le réseau)
+# ══════════════════════════════════════════════════════════════════════════════
+#
+#   https://<SERVER_NAME>/          → interface web Next.js        (frontend:3000)
+#   https://<SERVER_NAME>/api/…     → API Laravel                  (nginx:80)
+#   https://<SERVER_NAME>/sanctum/… → cookie CSRF Sanctum           (nginx:80)
+#   wss://<SERVER_NAME>/app/…       → temps réel Laravel Reverb    (reverb:8080)
+#
+# Variables substituées au démarrage par l'image nginx officielle (envsubst) :
+#   SERVER_NAME, UPSTREAM_FRONTEND, UPSTREAM_API, UPSTREAM_REVERB
+# Les variables nginx ($host, $remote_addr…) ne sont PAS substituées.
+#
+# Certificats attendus (jamais versionnés) :
+#   /etc/nginx/certs/fullchain.pem   certificat serveur + chaîne
+#   /etc/nginx/certs/privkey.pem     clé privée
+# ══════════════════════════════════════════════════════════════════════════════
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server_tokens off;
+client_max_body_size 20m;
+
+# ── HTTP : uniquement ACME (Let's Encrypt) et redirection vers HTTPS ─────────
+server {
+    listen 80;
+    listen [::]:80;
+    server_name _;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ── HTTPS ─────────────────────────────────────────────────────────────────────
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${SERVER_NAME};
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+
+    # TLS 1.2 minimum, TLS 1.3 recommandé ; suites à confidentialité persistante
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:DGTT_SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # ── En-têtes de sécurité (hérités par toutes les locations) ──────────────
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://$host; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    # ── Chemins interdits ────────────────────────────────────────────────────
+    # Optimiseur d'images Next.js (non utilisé ; surface d'attaque connue)
+    location ^~ /_next/image { return 404; }
+    # Stockage Laravel : les pièces justificatives ne sont servies que par l'API authentifiée
+    location ^~ /storage/    { return 404; }
+    # API HTTP interne de Reverb (publication d'événements) : réseau Docker uniquement
+    location ^~ /apps/       { return 404; }
+    # Fichiers cachés (.env, .git…)
+    location ~ /\.(?!well-known) { return 404; }
+
+    # ── Temps réel : WSS → Laravel Reverb ────────────────────────────────────
+    location /app/ {
+        proxy_pass http://${UPSTREAM_REVERB};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        $connection_upgrade;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    # ── API Laravel et cookie CSRF Sanctum ───────────────────────────────────
+    location ~ ^/(api|sanctum)/ {
+        proxy_pass http://${UPSTREAM_API};
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  443;
+        proxy_read_timeout 180s;   # exports Excel / PDF volumineux
+    }
+
+    # ── Interface web Next.js ────────────────────────────────────────────────
+    location / {
+        proxy_pass http://${UPSTREAM_FRONTEND};
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+    }
+}

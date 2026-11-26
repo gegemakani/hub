@@ -1,13 +1,40 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# DGTT Hub V1.2 — Pile de production
+# ══════════════════════════════════════════════════════════════════════════════
+# Seule la PASSERELLE est exposée (80 → redirection, 443 → HTTPS / WSS).
+# Base de données, API, Reverb et frontend ne sont joignables que sur le réseau
+# Docker interne. Les secrets sont OBLIGATOIRES (aucune valeur par défaut).
+# ══════════════════════════════════════════════════════════════════════════════
+
+x-backend-env: &backend-env
+  APP_NAME:      "DGTT Hub"
+  APP_ENV:       production
+  APP_DEBUG:     "false"
+  APP_KEY:       ${APP_KEY:?APP_KEY manquant dans .env}
+  APP_URL:       https://${SERVER_HOST:?SERVER_HOST manquant dans .env}
+  DB_CONNECTION: pgsql
+  DB_HOST:       db
+  DB_PORT:       5432
+  DB_DATABASE:   ${DB_DATABASE:-dgtt_hub}
+  DB_USERNAME:   ${DB_USERNAME:-dgtt}
+  DB_PASSWORD:   ${DB_PASSWORD:?DB_PASSWORD manquant dans .env}
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID:     ${REVERB_APP_ID:-dgtt-hub}
+  REVERB_APP_KEY:    ${REVERB_APP_KEY:?REVERB_APP_KEY manquant dans .env}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:?REVERB_APP_SECRET manquant dans .env}
+  REVERB_ALLOWED_ORIGINS: ${REVERB_ALLOWED_ORIGINS:-${SERVER_HOST}}
+
 services:
 
-  # ── Base de données PostgreSQL ─────────────────────────────────────────────
+  # ── Base de données PostgreSQL (réseau interne uniquement) ──────────────────
   db:
-    image: postgres:16-alpine
+    build:
+      context: ./docker/db
     restart: unless-stopped
     environment:
       POSTGRES_DB:       ${DB_DATABASE:-dgtt_hub}
       POSTGRES_USER:     ${DB_USERNAME:-dgtt}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant dans .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,34 +50,31 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      APP_NAME:     "DGTT Hub"
-      APP_ENV:      production
-      APP_DEBUG:    "false"
-      APP_KEY:      ${APP_KEY}
-      APP_URL:      http://${SERVER_HOST:-localhost}:8000
-      DB_CONNECTION: pgsql
-      DB_HOST:      db
-      DB_PORT:      5432
-      DB_DATABASE:  ${DB_DATABASE:-dgtt_hub}
-      DB_USERNAME:  ${DB_USERNAME:-dgtt}
-      DB_PASSWORD:  ${DB_PASSWORD:-secret}
-      CACHE_DRIVER:         file
-      SESSION_DRIVER:       file
+      <<: *backend-env
+      CACHE_STORE:          file
       QUEUE_CONNECTION:     sync
-      BROADCAST_CONNECTION: reverb
-      REVERB_APP_ID:        ${REVERB_APP_ID:-dgtt-hub}
-      REVERB_APP_KEY:       ${REVERB_APP_KEY:-dgtt-reverb-key}
-      REVERB_APP_SECRET:    ${REVERB_APP_SECRET:-dgtt-reverb-secret}
       REVERB_HOST:          reverb
       REVERB_PORT:          8080
       REVERB_SCHEME:        http
       LOG_CHANNEL:          stderr
       LOG_LEVEL:            error
-      SANCTUM_STATEFUL_DOMAINS: "${SERVER_HOST:-localhost}:3097"
-      # V1.1 : false = migrations lancées manuellement après sauvegarde
-      AUTO_MIGRATE:         ${AUTO_MIGRATE:-true}
-      ADMIN_EMAIL:          ${ADMIN_EMAIL:-admin@dgtt.gov}
-      ADMIN_PASSWORD:       ${ADMIN_PASSWORD:-dgtt@2024}
+      # ── Sessions (Sanctum SPA, cookie HttpOnly + Secure) ─────────────────
+      SESSION_DRIVER:        database
+      SESSION_LIFETIME:      ${SESSION_LIFETIME:-480}
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_HTTP_ONLY:     "true"
+      SESSION_SAME_SITE:     lax
+      SESSION_ENCRYPT:       "true"
+      SANCTUM_STATEFUL_DOMAINS: ${SERVER_HOST}
+      FRONTEND_URL:          https://${SERVER_HOST}
+      TRUSTED_PROXIES:       ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+      TRUSTED_HOSTS:         ${TRUSTED_HOSTS:-${SERVER_HOST}}
+      # ── Synthèse vocale : moteur local (aucun nom envoyé hors du réseau) ─
+      TTS_FOURNISSEUR:       ${TTS_FOURNISSEUR:-local}
+      # ── Migrations contrôlées : lancées par deploy.sh après sauvegarde ───
+      AUTO_MIGRATE:          ${AUTO_MIGRATE:-false}
+      ADMIN_EMAIL:           ${ADMIN_EMAIL:-admin@dgtt.gov}
+      ADMIN_PASSWORD:        ${ADMIN_PASSWORD:?ADMIN_PASSWORD manquant dans .env}
     volumes:
       - backend_storage:/var/www/html/storage/app
       - backend_logs:/var/www/html/storage/logs
@@ -58,19 +82,17 @@ services:
       db:
         condition: service_healthy
 
-  # ── Nginx — sert Laravel (PHP-FPM) ────────────────────────────────────────
+  # ── Nginx interne — sert Laravel (PHP-FPM), non exposé ─────────────────────
   nginx:
-    image: nginx:alpine
+    image: nginx:stable-alpine
     restart: unless-stopped
-    ports:
-      - "8000:80"
     volumes:
       - ./backend:/var/www/html:ro
       - ./backend/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
 
-  # ── Laravel Reverb (WebSocket) ────────────────────────────────────────────
+  # ── Laravel Reverb (WebSocket), non exposé : servi en WSS par la passerelle
   reverb:
     build:
       context: ./backend
@@ -78,57 +100,62 @@ services:
     restart: unless-stopped
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
     environment:
-      APP_NAME:             "DGTT Hub"
-      APP_ENV:              production
-      APP_KEY:              ${APP_KEY}
-      APP_URL:              http://${SERVER_HOST:-localhost}:8000
-      DB_CONNECTION:        pgsql
-      DB_HOST:              db
-      DB_PORT:              5432
-      DB_DATABASE:          ${DB_DATABASE:-dgtt_hub}
-      DB_USERNAME:          ${DB_USERNAME:-dgtt}
-      DB_PASSWORD:          ${DB_PASSWORD:-secret}
-      BROADCAST_CONNECTION: reverb
-      REVERB_APP_ID:        ${REVERB_APP_ID:-dgtt-hub}
-      REVERB_APP_KEY:       ${REVERB_APP_KEY:-dgtt-reverb-key}
-      REVERB_APP_SECRET:    ${REVERB_APP_SECRET:-dgtt-reverb-secret}
-      REVERB_HOST:          0.0.0.0
-      REVERB_PORT:          8080
-      REVERB_SCHEME:        http
-    ports:
-      - "8080:8080"
+      <<: *backend-env
+      REVERB_HOST:   0.0.0.0
+      REVERB_PORT:   8080
+      REVERB_SCHEME: http
     depends_on:
       db:
         condition: service_healthy
 
-  # ── Next.js ───────────────────────────────────────────────────────────────
+  # ── Next.js, non exposé : servi par la passerelle ──────────────────────────
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        # URL du backend côté navigateur (inscrite dans le bundle JS au build)
-        NEXT_PUBLIC_API_URL:          http://${SERVER_HOST:-localhost}:8000
-        # Clé Reverb — doit correspondre à REVERB_APP_KEY du backend
-        NEXT_PUBLIC_REVERB_APP_KEY:   ${REVERB_APP_KEY:-dgtt-reverb-key}
-        # Laisser vide = le navigateur utilise window.location.hostname (recommandé)
+        NEXT_PUBLIC_API_URL:          https://${SERVER_HOST}
+        NEXT_PUBLIC_REVERB_APP_KEY:   ${REVERB_APP_KEY}
+        # Vide = le navigateur utilise window.location.hostname
         NEXT_PUBLIC_REVERB_HOST:      ""
-        NEXT_PUBLIC_REVERB_PORT:      ${REVERB_PORT:-8080}
-        NEXT_PUBLIC_REVERB_SCHEME:    ${REVERB_SCHEME:-http}
-        NEXT_PUBLIC_DISPLAY_PASSWORD: ${DISPLAY_PASSWORD:-dgtt2024}
-        # URL interne Docker pour le proxy server-side de next.config.mjs (build-time)
+        NEXT_PUBLIC_REVERB_PORT:      "443"
+        NEXT_PUBLIC_REVERB_SCHEME:    https
         INTERNAL_API_URL:             http://nginx:80
     restart: unless-stopped
-    ports:
-      - "3097:3000"
     environment:
       NODE_ENV: production
-      # URL interne Docker pour les Route Handlers server-side (runtime)
       INTERNAL_API_URL: http://nginx:80
     depends_on:
       - nginx
+
+  # ── Passerelle HTTPS / WSS : SEUL service exposé ───────────────────────────
+  gateway:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SERVER_NAME:       ${SERVER_HOST}
+      UPSTREAM_FRONTEND: frontend:3000
+      UPSTREAM_API:      nginx:80
+      UPSTREAM_REVERB:   reverb:8080
+    volumes:
+      - ./docker/gateway/templates:/etc/nginx/templates:ro
+      - ./docker/gateway/certs:/etc/nginx/certs:ro
+      - acme_webroot:/var/www/acme:ro
+    depends_on:
+      - frontend
+      - nginx
+      - reverb
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --no-check-certificate --header=\"Host: $$SERVER_NAME\" https://127.0.0.1/api/display/queue/recent || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   pgdata:
   backend_storage:
   backend_logs:
+  acme_webroot:
