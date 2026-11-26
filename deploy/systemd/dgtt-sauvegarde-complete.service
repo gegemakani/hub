@@ -1,0 +1,16 @@
+# DGTT Hub V1.2 — Sauvegarde complète chiffrée (base, pièces, configuration)
+# Installation : voir docs/securite/06_SAUVEGARDE_RESTAURATION_CONTINUITE.md
+[Unit]
+Description=DGTT Hub — Sauvegarde complète chiffrée (base, pièces, configuration)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/dgtt-hub
+Environment=DGTT_SAUVEGARDE_CONF=/etc/dgtt-hub/sauvegarde.conf
+ExecStart=/usr/bin/env bash /opt/dgtt-hub/scripts/sauvegarde/sauvegarder.sh complete
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=3h

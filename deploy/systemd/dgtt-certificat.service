@@ -1,0 +1,16 @@
+# DGTT Hub V1.2 — Renouvellement du certificat HTTPS
+# Installation : voir docs/securite/06_SAUVEGARDE_RESTAURATION_CONTINUITE.md
+[Unit]
+Description=DGTT Hub — Renouvellement du certificat HTTPS
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/dgtt-hub
+Environment=DGTT_TLS_CONF=/etc/dgtt-hub/tls.conf
+ExecStart=/usr/bin/env bash /opt/dgtt-hub/scripts/tls/renouveler-certificat.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=3h

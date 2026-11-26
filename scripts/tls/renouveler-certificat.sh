@@ -20,7 +20,8 @@
 # ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
-[ -f /etc/dgtt-hub/tls.conf ] && . /etc/dgtt-hub/tls.conf
+CONF_TLS="${DGTT_TLS_CONF:-/etc/dgtt-hub/tls.conf}"
+[ -f "$CONF_TLS" ] && . "$CONF_TLS"
 
 MODE="${MODE:-interne}"
 PROJET_DIR="${PROJET_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"

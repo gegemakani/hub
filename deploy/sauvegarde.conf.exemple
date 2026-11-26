@@ -1,0 +1,33 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# DGTT Hub V1.2 — Configuration des sauvegardes
+# Copier en /etc/dgtt-hub/sauvegarde.conf (propriétaire root, droits 600).
+# Ce fichier ne contient AUCUN secret : la clé privée n'est jamais sur le serveur
+# de production.
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Dossier de l'application et dossier local des sauvegardes
+PROJET_DIR=/opt/dgtt-hub
+DOSSIER_SAUVEGARDES=/var/backups/dgtt-hub
+
+# Clé PUBLIQUE de chiffrement (scripts/sauvegarde/generer-cles.sh)
+CLE_PUBLIQUE=/etc/dgtt-hub/sauvegarde-publique.pem
+
+# Nombre de sauvegardes conservées LOCALEMENT (les copies distantes ne sont
+# jamais supprimées automatiquement : leur rétention est gérée sur le site distant)
+CONSERVATION_QUOTIDIENNE=14
+CONSERVATION_COMPLETE=8
+
+# Copie hors du serveur (obligatoire en production) :
+#   - serveur distant via SSH/rsync (clé SSH dédiée, compte sans privilège) :
+#       DESTINATION_DISTANTE=sauvegarde@192.168.10.20:/srv/sauvegardes/dgtt-hub
+#   - ou partage réseau / disque externe monté :
+#       DESTINATION_DISTANTE=/mnt/nas-dgtt/dgtt-hub
+DESTINATION_DISTANTE=
+SSH_OPTIONS="-i /root/.ssh/dgtt_sauvegarde -o BatchMode=yes"
+
+# Alerte en cas d'échec (le message est fourni sur l'entrée standard)
+ALERTE_CMD='mail -s "DGTT Hub : alerte sauvegarde" exploitation@exemple'
+
+# ── Uniquement sur le serveur qui VÉRIFIE les restaurations (serveur de secours) ──
+# CLE_PRIVEE=/etc/dgtt-hub/sauvegarde-privee.pem
+# DOSSIER_RAPPORTS=/var/backups/dgtt-hub/rapports

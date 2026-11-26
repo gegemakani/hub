@@ -1,0 +1,11 @@
+# DGTT Hub V1.2 — Sauvegarde complète chiffrée (base, pièces, configuration)
+[Unit]
+Description=DGTT Hub — Sauvegarde complète chiffrée (base, pièces, configuration) (planification)
+
+[Timer]
+OnCalendar=Sun *-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

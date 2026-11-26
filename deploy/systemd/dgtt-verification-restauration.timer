@@ -1,0 +1,11 @@
+# DGTT Hub V1.2 — Vérification automatique de restauration
+[Unit]
+Description=DGTT Hub — Vérification automatique de restauration (planification)
+
+[Timer]
+OnCalendar=Mon *-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

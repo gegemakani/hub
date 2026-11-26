@@ -1,0 +1,11 @@
+# DGTT Hub V1.2 — Renouvellement du certificat HTTPS
+[Unit]
+Description=DGTT Hub — Renouvellement du certificat HTTPS (planification)
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
