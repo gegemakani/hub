@@ -385,7 +385,8 @@ export default function DossierDetailPage() {
                   <a
                     href={dossier.derniereReouverture.preuve_image_url}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    /* V1.2 : pas de « noreferrer » — le Referer identifie la SPA auprès de Sanctum */
+                    rel="noopener"
                     className="inline-flex items-center gap-1 text-[#055f2d] hover:underline"
                   >
                     <Upload className="w-3 h-3" /> Voir la preuve

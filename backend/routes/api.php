@@ -9,6 +9,8 @@ use App\Http\Controllers\DoublonController;
 use App\Http\Controllers\FileAppelController;
 use App\Http\Controllers\GuichetController;
 use App\Http\Controllers\JournalAuditController;
+use App\Http\Controllers\PreuveController;
+use App\Http\Controllers\TtsController;
 use App\Http\Controllers\StatistiqueController;
 use App\Http\Controllers\PdfController;
 use App\Http\Controllers\RemiseController;
@@ -34,38 +36,12 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-// ── TTS Proxy (public, throttle serré) ────────────────────────────────────
-Route::get('tts', function (\Illuminate\Http\Request $request) {
-    $text = trim($request->query('text', ''));
-    if ($text === '' || mb_strlen($text) > 300) {
-        return response('', 400);
-    }
-
-    $url = 'https://translate.google.com/translate_tts?' . http_build_query([
-        'ie'       => 'UTF-8',
-        'q'        => $text,
-        'tl'       => 'fr',
-        'client'   => 'tw-ob',
-        'ttsspeed' => '0.9',
-    ]);
-    $ctx = stream_context_create(['http' => [
-        'header'  => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\n",
-        'timeout' => 8,
-    ]]);
-
-    // 3 tentatives
-    for ($i = 0; $i < 3; $i++) {
-        $audio = @file_get_contents($url, false, $ctx);
-        if ($audio !== false && strlen($audio) > 100) {
-            return response($audio, 200, [
-                'Content-Type'  => 'audio/mpeg',
-                'Cache-Control' => 'public, max-age=3600',
-            ]);
-        }
-    }
-
-    return response('', 502);
-})->middleware('throttle:30,1')->name('tts');
+// ── Synthèse vocale (public, throttle serré) ──────────────────────────────
+// V1.2 : moteur LOCAL espeak-ng par défaut — aucun nom d'usager envoyé hors du réseau.
+// Fournisseur externe uniquement si TTS_FOURNISSEUR=google (choix explicite).
+Route::get('tts', [TtsController::class, 'lire'])
+    ->middleware('throttle:30,1')
+    ->name('tts');
 
 // ── Écran file d'attente (fallback polling) ───────────────────────────────
 Route::get('display/queue/recent', [DisplayQueueController::class, 'index'])
@@ -82,8 +58,10 @@ Route::prefix('auth')
     });
 
 // ── Routes protégées (Sanctum) ─────────────────────────────────────────────
-// audit.admin : journalise toutes les opérations effectuées par un administrateur
-Route::middleware(['auth:sanctum', 'throttle:600,1', 'audit.admin'])
+// compte.actif : un compte désactivé perd l'accès immédiatement (sessions révoquées)
+// audit.admin  : journalise toutes les opérations de l'administrateur et, pour
+//                tous les rôles, les consultations de données sensibles (V1.2)
+Route::middleware(['auth:sanctum', 'compte.actif', 'throttle:600,1', 'audit.admin'])
     ->group(function () {
 
         // ── Auth ──────────────────────────────────────────────────────────
@@ -131,8 +109,10 @@ Route::middleware(['auth:sanctum', 'throttle:600,1', 'audit.admin'])
         Route::get('guichets', [GuichetController::class, 'index'])
             ->name('guichets.index');
 
-        // ── Usagers ───────────────────────────────────────────────────────
-        Route::prefix('usagers')->name('usagers.')->group(function () {
+        // ── Usagers (V1.2 : moindre privilège, rôle appelant exclu) ──────
+        Route::prefix('usagers')->name('usagers.')
+            ->middleware('role:guichetier,validateur,superviseur,administrateur')
+            ->group(function () {
             Route::get('/',          [UsagerController::class, 'index'])->name('index');
             Route::post('/',         [UsagerController::class, 'store'])->name('store');
             Route::get('/{usager}',  [UsagerController::class, 'show'])->name('show');
@@ -142,6 +122,14 @@ Route::middleware(['auth:sanctum', 'throttle:600,1', 'audit.admin'])
 
         // ── Dossiers ──────────────────────────────────────────────────────
         Route::prefix('dossiers')->name('dossiers.')->group(function () {
+
+            // Appel écran file d'attente (rôles explicitement autorisés, appelant compris)
+            Route::post('/{dossier}/appeler', [AppelController::class, 'store'])
+                ->middleware('role:guichetier,validateur,superviseur,administrateur,appelant')
+                ->name('appeler');
+
+            // V1.2 : moindre privilège — l'appelant n'accède qu'à la file d'appel
+            Route::middleware('role:guichetier,validateur,superviseur,administrateur')->group(function () {
             Route::get('/',           [DossierController::class, 'index'])->name('index');
             Route::post('/',          [DossierController::class, 'store'])->name('store');
             Route::get('/{dossier}',   [DossierController::class, 'show'])->name('show');
@@ -160,10 +148,10 @@ Route::middleware(['auth:sanctum', 'throttle:600,1', 'audit.admin'])
             Route::post('/{dossier}/reouverture', [ReouvertureController::class, 'store'])
                 ->name('reouverture.store');
 
-            // Appel écran file d'attente (rôles explicitement autorisés)
-            Route::post('/{dossier}/appeler', [AppelController::class, 'store'])
-                ->middleware('role:guichetier,validateur,superviseur,administrateur,appelant')
-                ->name('appeler');
+            // V1.2 : pièce justificative d'une réouverture (authentifiée, journalisée)
+            Route::get('/{dossier}/reouvertures/{reouverture}/preuve', [PreuveController::class, 'show'])
+                ->scopeBindings()
+                ->name('reouvertures.preuve');
 
             // Doublons de permis (validateur, superviseur, administrateur)
             Route::get('/{dossier}/doublons', [DoublonController::class, 'show'])
@@ -172,5 +160,6 @@ Route::middleware(['auth:sanctum', 'throttle:600,1', 'audit.admin'])
             // PDF (superviseur / administrateur, via PdfController check)
             Route::get('/{dossier}/pdf', [PdfController::class, 'dossier'])
                 ->name('pdf');
+            });
         });
     });

@@ -25,13 +25,14 @@ class ReouvertureController extends Controller
         try {
             // Stocker l'image de preuve
             $chemin = $request->file('preuve_image')
-                ->store('preuves', 'public');
+                ->store('preuves', 'local'); // V1.2 : stockage PRIVÉ
 
             // Créer l'entrée de réouverture
             $reouverture = $dossier->reouvertures()->create([
                 'superviseur_id'   => $request->user()->id,
                 'raison'           => $request->validated('raison'),
                 'preuve_image'     => $chemin,
+                'preuve_disque'    => 'local',
                 'date_reouverture' => now(),
             ]);
 
@@ -58,7 +59,7 @@ class ReouvertureController extends Controller
 
             // Nettoyer le fichier uploadé en cas d'erreur
             if (isset($chemin)) {
-                Storage::disk('public')->delete($chemin);
+                Storage::disk('local')->delete($chemin);
             }
 
             Log::error('Échec réouverture dossier', [
