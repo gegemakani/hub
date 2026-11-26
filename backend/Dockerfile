@@ -1,5 +1,5 @@
 # ── Stage 1 : Installation des dépendances Composer ─────────────────────────
-FROM composer:2.7 AS vendor
+FROM composer:2 AS vendor
 
 WORKDIR /app
 
@@ -22,8 +22,8 @@ RUN composer dump-autoload --optimize --no-dev --no-scripts
 # ── Stage 2 : Image de production PHP-FPM ───────────────────────────────────
 FROM php:8.3-fpm-alpine
 
-# Dépendances système
-RUN apk add --no-cache \
+# Dépendances système (+ correctifs de sécurité Alpine à chaque build)
+RUN apk upgrade --no-cache && apk add --no-cache \
         libpng-dev \
         libjpeg-turbo-dev \
         libwebp-dev \
