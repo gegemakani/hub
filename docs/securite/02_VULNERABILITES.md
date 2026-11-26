@@ -46,7 +46,7 @@ Next.js injecte des scripts d'amorçage en ligne. Les supprimer exige une CSP à
 
 ### 3.3 Mot de passe de l'écran d'affichage dans le code du navigateur
 
-`NEXT_PUBLIC_DISPLAY_PASSWORD` (écran `/display/queue`, V1) est intégré au JavaScript livré au navigateur : c'est un simple verrou d'usage, pas un contrôle d'accès. L'écran n'affiche que les noms appelés, qui sont publics dans la salle. **À traiter avec la borne (PROMPT 2)** : un compte d'affichage dédié ou un jeton d'appareil.
+`NEXT_PUBLIC_DISPLAY_PASSWORD` (écran `/display/queue`, V1) est intégré au JavaScript livré au navigateur : c'est un simple verrou d'usage, pas un contrôle d'accès. L'écran n'affiche que les noms appelés, qui sont publics dans la salle. **Toujours ouvert après le module borne** (non traité) : à remplacer par un jeton d'appareil, sur le modèle des clés de borne (`bornes`).
 
 ### 3.4 Code PIN de configuration de l'application TV
 
