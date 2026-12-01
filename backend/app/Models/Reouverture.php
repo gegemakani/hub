@@ -14,6 +14,7 @@ class Reouverture extends Model
         'superviseur_id',
         'raison',
         'preuve_image',
+        'preuve_disque',
         'date_reouverture',
     ];
 

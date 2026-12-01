@@ -10,8 +10,8 @@ class StoreDossierRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $user = $this->user();
-        return $user?->isGuichetier() || $user?->isSuperviseur();
+        // Guichetier, superviseur et administrateur (V1.1)
+        return $this->user()?->peutCreerDossier() ?? false;
     }
 
     public function rules(): array
@@ -32,6 +32,8 @@ class StoreDossierRequest extends FormRequest
                 ])
             ],
             'guichet_id' => ['sometimes', 'nullable', 'integer', 'exists:guichets,id'],
+            // V1.2 — dossier issu d'une demande préenregistrée à la borne
+            'preenregistrement_id' => ['sometimes', 'nullable', 'integer', 'exists:preenregistrements,id'],
         ];
 
         // ── Carte grise ───────────────────────────────────────────────────────
@@ -127,8 +129,8 @@ class StoreDossierRequest extends FormRequest
                 $v->errors()->add('guichet', 'Votre compte n\'est pas assigné à un guichet. Contactez l\'administrateur.');
             }
 
-            // Le superviseur peut utiliser son guichet assigné si aucun guichet n'est fourni.
-            if ($user?->isSuperviseur() && !$this->filled('guichet_id') && !$user->guichet_id) {
+            // Le superviseur / l'administrateur peut utiliser son guichet assigné si aucun guichet n'est fourni.
+            if ($user?->peutChoisirGuichet() && !$this->filled('guichet_id') && !$user->guichet_id) {
                 $v->errors()->add('guichet_id', 'Veuillez sélectionner un guichet ou attribuer un guichet à votre compte.');
             }
 

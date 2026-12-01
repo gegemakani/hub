@@ -85,6 +85,7 @@ class DossierController extends Controller
             $agent = $request->user();
             $guichetId = $data['guichet_id'] ?? $agent->guichet_id;
             if (!$guichetId) {
+                DB::rollBack();
                 return response()->json([
                     'message' => 'Veuillez sélectionner un guichet valide pour créer le dossier.',
                 ], 422);
@@ -107,7 +108,19 @@ class DossierController extends Controller
                 default => null,
             };
 
+            // 3. V1.2 — Demande préenregistrée : liaison UNIQUE et passage à TRAITÉE
+            //    (verrou sur la demande : pas de double création de dossier)
+            $preenregistrement = null;
+            if (! empty($data['preenregistrement_id'])) {
+                $preenregistrement = app(\App\Services\PreenregistrementService::class)
+                    ->lierDossier((int) $data['preenregistrement_id'], $dossier, $agent);
+            }
+
             DB::commit();
+
+            if ($preenregistrement) {
+                app(\App\Services\PreenregistrementService::class)->apresTraitement($preenregistrement, $agent);
+            }
 
             $dossier->load([
                 'usager',
@@ -123,13 +136,21 @@ class DossierController extends Controller
                 'agent_id' => $request->user()->id,
             ]);
 
-            broadcast(new \App\Events\NotificationCreated(
-                type: 'nouveau_dossier',
-                message: "Nouveau dossier en attente : {$dossier->numero_dossier}",
-                dossier_id: $dossier->id,
-                numero_dossier: $dossier->numero_dossier,
-                timestamp: now()->toIso8601String(),
-            ));
+            // Notification temps réel non bloquante : le dossier est déjà enregistré
+            try {
+                broadcast(new \App\Events\NotificationCreated(
+                    type: 'nouveau_dossier',
+                    message: "Nouveau dossier en attente : {$dossier->numero_dossier}",
+                    dossier_id: $dossier->id,
+                    numero_dossier: $dossier->numero_dossier,
+                    timestamp: now()->toIso8601String(),
+                ));
+            } catch (Throwable $broadcastError) {
+                Log::warning('Broadcast NotificationCreated ignoré (Reverb indisponible)', [
+                    'dossier' => $dossier->numero_dossier,
+                    'error' => $broadcastError->getMessage(),
+                ]);
+            }
 
             return response()->json([
                 'message' => "Dossier {$dossier->numero_dossier} créé avec succès.",
@@ -138,6 +159,11 @@ class DossierController extends Controller
 
         } catch (Throwable $e) {
             DB::rollBack();
+
+            // Refus métier (droits, double création…) : renvoyé tel quel
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+            }
 
             Log::error('Échec création dossier', [
                 'error' => $e->getMessage(),
@@ -162,14 +188,14 @@ class DossierController extends Controller
     {
         $user = $request->user();
 
-        // Autorisation : validateur ou superviseur
+        // Autorisation : validateur, superviseur ou administrateur
         if (!$user?->peutValider()) {
             return response()->json(['message' => 'Accès non autorisé.'], 403);
         }
 
         // Un validateur ne peut modifier que les dossiers en attente ;
-        // le superviseur peut modifier quel que soit le statut.
-        if (!$user->isSuperviseur() && $dossier->statut !== 'en_attente') {
+        // le superviseur et l'administrateur peuvent modifier quel que soit le statut.
+        if (!$user->peutModifierToutStatut() && $dossier->statut !== 'en_attente') {
             return response()->json(['message' => 'Seuls les dossiers en attente peuvent être modifiés.'], 422);
         }
 

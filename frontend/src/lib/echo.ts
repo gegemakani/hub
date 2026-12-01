@@ -24,5 +24,16 @@ export async function createEcho() {
     forceTLS:           (process.env.NEXT_PUBLIC_REVERB_SCHEME  ?? 'http') === 'https',
     enabledTransports:  ['ws', 'wss'],
     disableStats:       true,
-  })
+    // V1.2 — canaux privés (supervision, guichet.{id}) : autorisation par la
+    // session de l'agent (cookie HttpOnly + jeton CSRF), sous /api.
+    authorizer: (channel: { name: string }) => ({
+      authorize: (socketId: string, callback: (error: Error | null, data: any) => void) => {
+        import('@/lib/api').then(({ default: api }) =>
+          api.post('/api/broadcasting/auth', { socket_id: socketId, channel_name: channel.name })
+            .then(({ data }) => callback(null, data))
+            .catch((e) => callback(e instanceof Error ? e : new Error(String(e)), null)),
+        )
+      },
+    }),
+  } as any)
 }

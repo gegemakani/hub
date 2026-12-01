@@ -6,7 +6,7 @@ import api from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
 import { ClipboardCheck, Clock, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatDateTime, TYPE_SERVICE_LABELS } from '@/lib/utils'
+import { formatDateTime, TYPE_SERVICE_LABELS, lirePagination } from '@/lib/utils'
 import type { Dossier, PaginatedResponse } from '@/types'
 
 export default function ValidationsPage() {
@@ -31,8 +31,8 @@ export default function ValidationsPage() {
         params: { statut: 'en_attente', page },
       })
       setDossiers(data.data)
-      setLastPage(data.last_page)
-      setTotal(data.total)
+      setLastPage(lirePagination(data).lastPage)
+      setTotal(lirePagination(data).total)
     } finally { setLoading(false) }
   }, [page])
 

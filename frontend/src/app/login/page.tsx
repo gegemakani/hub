@@ -32,7 +32,7 @@ export default function LoginPage() {
     try {
       const user = await login(data.email, data.password)
       setMessage({ type: 'success', text: `Bienvenue, ${user.prenom || user.nom} !` })
-      router.push(user.role === 'administrateur' ? '/admin/utilisateurs' : '/dashboard')
+      router.push(user.role === 'administrateur' ? '/admin/statistiques' : '/dashboard')
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.response?.data?.message || 'Identifiants incorrects.' })
     } finally {

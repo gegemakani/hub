@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\TicketCalled;
+use App\Models\Appel;
 use App\Models\Dossier;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -18,9 +19,9 @@ class PdfController extends Controller
      */
     public function dossier(Request $request, Dossier $dossier): Response
     {
-        // Autorisation : superviseur uniquement
+        // Autorisation : superviseur ou administrateur
         if (!$request->user()->peutImprimerPdf()) {
-            abort(403, 'Seul un superviseur peut imprimer un dossier.');
+            abort(403, 'Seul un superviseur ou un administrateur peut imprimer un dossier.');
         }
 
         // Seuls les dossiers validés peuvent être imprimés
@@ -73,13 +74,23 @@ class PdfController extends Controller
                 ?? $dossier->agent?->guichet?->libelle
                 ?? $dossier->agent?->guichet?->numero;
 
-            if ($guichet) {
+            if ($guichet && $dossier->statut === 'valide' && ! $dossier->remises()->exists()) {
+                // V1.1 : appel persisté pour que la file survive aux rechargements
+                $appel = Appel::create([
+                    'dossier_id'     => $dossier->id,
+                    'utilisateur_id' => $supervisor->id,
+                    'guichet'        => (string) $guichet,
+                    'origine'        => Appel::ORIGINE_IMPRESSION,
+                    'called_at'      => now(),
+                ]);
+
                 broadcast(new TicketCalled(
-                    numero:  $dossier->numero_dossier,
-                    nom:     $dossier->usager
-                        ? "{$dossier->usager->prenom} {$dossier->usager->nom}"
+                    numero:   $dossier->numero_dossier,
+                    nom:      $dossier->usager
+                        ? trim("{$dossier->usager->prenom} {$dossier->usager->nom}")
                         : $dossier->numero_dossier,
-                    guichet: $guichet,
+                    guichet:  (string) $guichet,
+                    calledAt: $appel->called_at->toIso8601String(),
                 ));
             }
         } catch (Throwable $broadcastError) {

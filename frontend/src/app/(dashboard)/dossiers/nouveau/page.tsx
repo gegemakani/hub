@@ -3,9 +3,12 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
-import api from '@/lib/api'
+import api, { preenregistrementsApi } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
-import { ArrowLeft, Car, FileText, User, IdCard } from 'lucide-react'
+import { ArrowLeft, Car, FileText, User, IdCard, Volume2, Loader2, Inbox, UserCheck, UserPlus } from 'lucide-react'
+import { formatDateTime } from '@/lib/utils'
+import type { Preenregistrement, UsagerCorrespondant } from '@/types'
+import { signalerDisponibilite } from '@/components/DisponibiliteAgent'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 const ALL_CATEGORIES = ['A', 'A1', 'B', 'C', 'D', 'E', 'F', 'G'] as const
@@ -28,7 +31,8 @@ export default function NouveauDossierPage() {
   const [guichets, setGuichets] = useState<Guichet[]>([])
   const [selectedGuichetId, setSelectedGuichetId] = useState<string>('')
 
-  const isSuperviseur = user?.role === 'superviseur'
+  // Superviseur et administrateur choisissent le guichet de traitement (V1.1)
+  const isSuperviseur = user?.role === 'superviseur' || user?.role === 'administrateur'
 
   const [typeService, setTypeService] = useState('permis_nouveau')
 
@@ -49,12 +53,62 @@ export default function NouveauDossierPage() {
     annee_mise_circulation: '', ancienne_immatriculation: '', motif_duplicata: '',
   })
 
+  // ── V1.2 : demande préenregistrée à la borne (préremplissage + appel) ──────
+  const [demande, setDemande] = useState<Preenregistrement | null>(null)
+  const [usagerExistant, setUsagerExistant] = useState<UsagerCorrespondant | null>(null)
+  const [appelEnCours, setAppelEnCours] = useState(false)
+  const [dernierAppel, setDernierAppel] = useState<{ guichet: string; called_at: string } | null>(null)
+
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('preenregistrement'))
+    if (!id) return
+    preenregistrementsApi.get(id).then(({ data }) => {
+      const d = data.data
+      if (d.statut === 'traitee') { toast.error('Cette demande a déjà donné lieu à un dossier.'); return }
+      setDemande(d)
+      setTypeService(d.type_service)
+      // Préremplissage : informations saisies par l'usager à la borne
+      setUsager(prev => ({ ...prev, nom: d.nom, prenom: d.prenom, telephone: d.telephone, adresse: d.adresse }))
+      if (d.motif_texte) {
+        if (d.service === 'permis') setMotifDuplicataP(d.motif_texte)
+        else setCg(prev => ({ ...prev, motif_duplicata: d.motif_texte ?? '' }))
+      }
+      if (d.dernier_appel_at && d.guichet) setDernierAppel({ guichet: d.guichet.libelle || d.guichet.numero, called_at: d.dernier_appel_at })
+    }).catch((err: any) => toast.error(err?.response?.data?.message || 'Demande préenregistrée inaccessible.'))
+  }, [])
+
+  /** Réutiliser une fiche existante : ses données administratives ne sont pas écrasées. */
+  function reutiliserFiche(u: UsagerCorrespondant | null) {
+    setUsagerExistant(u)
+    if (u) {
+      setUsager(prev => ({ ...prev, nom: u.nom, prenom: u.prenom ?? '', telephone: u.telephone ?? '', adresse: u.adresse ?? '',
+        numero_cni: u.numero_cni ?? '', date_naissance: u.date_naissance ? u.date_naissance.slice(0, 10) : '' }))
+    } else if (demande) {
+      setUsager(prev => ({ ...prev, nom: demande.nom, prenom: demande.prenom, telephone: demande.telephone, adresse: demande.adresse, numero_cni: '', date_naissance: '' }))
+    }
+  }
+
+  async function appeler() {
+    if (!demande) return
+    setAppelEnCours(true)
+    try {
+      const { data } = await preenregistrementsApi.appeler(demande.id)
+      setDemande(prev => (prev ? { ...prev, ...data.data } : prev))
+      setDernierAppel({ guichet: data.appel.guichet, called_at: data.appel.called_at })
+      toast.success(data.message)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Appel impossible.')
+    } finally {
+      setAppelEnCours(false)
+    }
+  }
+
   const isPermis    = typeService === 'permis_nouveau'       || typeService === 'permis_duplicata'
   const isCg        = typeService === 'carte_grise_nouvelle' || typeService === 'carte_grise_duplicata'
   const isDuplicata = typeService === 'permis_duplicata'     || typeService === 'carte_grise_duplicata'
 
   useEffect(() => {
-    if (user && user.role !== 'guichetier' && user.role !== 'superviseur') { router.push('/dashboard'); return }
+    if (user && !['guichetier', 'superviseur', 'administrateur'].includes(user.role)) { router.push('/dashboard'); return }
   }, [user, router])
 
   useEffect(() => {
@@ -100,7 +154,8 @@ export default function NouveauDossierPage() {
 
     setSubmitting(true)
     try {
-      const usagerRes = await api.post('/api/usagers', {
+      // V1.2 : fiche existante réutilisée → pas de nouvelle fiche (pas de doublon)
+      const usagerRes = usagerExistant ? { data: { data: { id: usagerExistant.id } } } : await api.post('/api/usagers', {
         nom:             usager.nom,
         prenom:          usager.prenom,
         date_naissance:  usager.date_naissance || null,
@@ -114,6 +169,7 @@ export default function NouveauDossierPage() {
       const usagerId = usagerRes.data.data.id
 
       const payload: Record<string, unknown> = { usager_id: usagerId, type_service: typeService }
+      if (demande) payload.preenregistrement_id = demande.id
 
       if (isSuperviseur && selectedGuichetId) {
         payload.guichet_id = Number(selectedGuichetId)
@@ -149,6 +205,7 @@ export default function NouveauDossierPage() {
       }
 
       const res = await api.post('/api/dossiers', payload)
+      if (demande) signalerDisponibilite()   // fin du traitement : l'agent n'est plus occupé
       toast.success(`Dossier ${res.data.data?.numero_dossier ?? ''} créé avec succès`)
       router.push(`/dossiers/${res.data.data?.id}`)
     } catch (err: any) {
@@ -201,6 +258,47 @@ export default function NouveauDossierPage() {
           </div>
         )}
 
+        {/* ── V1.2 : demande préenregistrée ── */}
+        {demande && (
+          <div className="card border-2 border-[#055f2d]/30 bg-green-50/40 space-y-3">
+            <div className="flex items-start gap-3">
+              <Inbox className="w-5 h-5 text-[#055f2d] mt-0.5 shrink-0" />
+              <div className="text-sm">
+                <p className="font-semibold text-gray-900">
+                  Demande préenregistrée — {demande.civilite_libelle} {demande.prenom} {demande.nom}
+                </p>
+                <p className="text-gray-600">
+                  {demande.service_libelle} · {demande.type_demande === 'duplicata' ? 'Duplicata' : 'Nouvelle demande'}
+                  {demande.motif_texte ? ` · Motif : ${demande.motif_texte}` : ''}
+                  {` · Arrivée ${formatDateTime(demande.arrivee_at)}`}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">Vérifiez les informations avec l&apos;usager et complétez les données administratives (CNI…).</p>
+              </div>
+            </div>
+            {(demande.usagers_correspondants?.length ?? 0) > 0 && (
+              <div className="border-t border-green-200 pt-3">
+                <p className="text-xs font-semibold text-gray-700 mb-2">Fiche(s) usager existante(s) correspondante(s) :</p>
+                <div className="space-y-2">
+                  {demande.usagers_correspondants!.map(u => (
+                    <div key={u.id} className={`flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border ${usagerExistant?.id === u.id ? 'border-[#055f2d] bg-white' : 'border-gray-200 bg-white/60'}`}>
+                      <div className="text-sm">
+                        <span className="font-semibold">{u.prenom} {u.nom}</span>
+                        <span className="text-gray-500"> · {u.telephone || 'sans téléphone'}{u.numero_cni ? ` · CNI ${u.numero_cni}` : ''}</span>
+                        {u.meme_telephone && <span className="ml-2 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">MÊME TÉLÉPHONE</span>}
+                      </div>
+                      {usagerExistant?.id === u.id ? (
+                        <button type="button" onClick={() => reutiliserFiche(null)} className="btn-secondary text-xs py-1"><UserPlus className="w-3.5 h-3.5" /> Créer une nouvelle fiche</button>
+                      ) : (
+                        <button type="button" onClick={() => reutiliserFiche(u)} className="btn-primary text-xs py-1"><UserCheck className="w-3.5 h-3.5" /> Réutiliser cette fiche</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ── Type de service ── */}
         <div className="card">
           <h2 className="font-semibold text-gray-900 mb-4 flex items-center gap-2 text-base">
@@ -208,10 +306,15 @@ export default function NouveauDossierPage() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {([
+              ['carte_grise_nouvelle',  'Carte Grise Nouvelle',  '🚗'],
               ['carte_grise_duplicata', 'Carte Grise Duplicata', '📋'],
               ['permis_nouveau',        'Permis Nouveau',        '🪪'],
               ['permis_duplicata',      'Permis Duplicata',      '📄'],
-            ] as const).map(([val, label, icon]) => (
+            ] as const)
+              // V1.2 : « Carte Grise Nouvelle » n'apparaît que pour une demande de la borne ;
+              // une demande préenregistrée fixe le type de service.
+              .filter(([val]) => demande ? val === demande.type_service : val !== 'carte_grise_nouvelle')
+              .map(([val, label, icon]) => (
               <label
                 key={val}
                 className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-all text-center ${
@@ -230,10 +333,32 @@ export default function NouveauDossierPage() {
 
         {/* ── Identité ── */}
         <div className="card">
-          <h2 className="font-semibold text-gray-900 mb-5 flex items-center gap-2 text-base">
-            <User className="w-5 h-5 text-[#055f2d]" />
-            {isPermis ? 'Identité du Conducteur' : 'Identité du Propriétaire'}
-          </h2>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+            <h2 className="font-semibold text-gray-900 flex items-center gap-2 text-base">
+              <User className="w-5 h-5 text-[#055f2d]" />
+              {isPermis ? 'Identité du Conducteur' : 'Identité du Propriétaire'}
+            </h2>
+            {/* V1.2 : appel direct de l'usager préenregistré (par son nom, jamais par un numéro) */}
+            {demande && (
+              <div className="flex flex-col items-end gap-1">
+                <button type="button" onClick={appeler} disabled={appelEnCours}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#055f2d] text-white text-sm font-bold hover:bg-[#044a23] disabled:opacity-60">
+                  {appelEnCours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Volume2 className="w-4 h-4" />}
+                  {demande.nb_appels > 0 ? 'RAPPELER' : 'APPELER'}
+                </button>
+                {dernierAppel && (
+                  <p className="text-xs text-gray-500 text-right">
+                    ✓ Appelé {demande.nb_appels} fois · dernier appel {formatDateTime(dernierAppel.called_at)} · {dernierAppel.guichet}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+          {usagerExistant && (
+            <p className="text-xs text-[#055f2d] bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-4">
+              Fiche existante réutilisée : ses données ne seront pas modifiées. Mettez-la à jour depuis la fiche usager si nécessaire.
+            </p>
+          )}
 
           {isPermis ? (
             /* ── Formulaire Permis de Conduire ── */

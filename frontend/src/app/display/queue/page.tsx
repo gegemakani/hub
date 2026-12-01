@@ -19,6 +19,8 @@ const BANNER_TTL = 8_000
 const ACTIVE_TTL = 5_000
 const EN_COURS_TTL = 30_000
 const DISPLAY_QUEUE_POLL_MS = 5_000
+/** Un appel récupéré par polling n'est annoncé vocalement que s'il date de moins de 60 s */
+const RECENT_CALL_SPEAK_MS = 60_000
 const WS_RECONNECT_DELAYS = [5_000, 15_000, 30_000, 60_000]
 const DISPLAY_QUEUE_STORAGE_KEY = 'display_queue_tickets_v2'
 
@@ -39,9 +41,10 @@ const GUICHET_PALETTE = [
 type TicketStatus = 'active' | 'en_cours' | 'traite'
 
 interface Ticket {
-  id: string        // = numero dossier (clé stable pour dédoublonnage)
+  id: string        // clé technique stable : numéro de dossier, ou « pre-{id} » (V1.2, borne) — jamais affichée
   numero: string
   nom: string
+  annonce?: string  // V1.2 : civilité + nom annoncés (demandes de la borne)
   guichet: string
   priorite: boolean
   calledAt: number
@@ -51,6 +54,8 @@ interface Ticket {
 
 interface IncomingCallPayload {
   numero: string
+  cle?: string | null      // V1.2 : identité de l'appel (pre-{id} pour la borne)
+  annonce?: string | null  // V1.2 : texte annoncé (« Monsieur Jean DUPONT »)
   nom: string
   guichet: string | number
   priorite?: boolean
@@ -59,6 +64,7 @@ interface IncomingCallPayload {
 
 interface IncomingRemovalPayload {
   numero: string
+  cle?: string | null
   removed_at?: string | null
 }
 
@@ -224,8 +230,9 @@ export default function QueueDisplayPage() {
       const today = new Date().toDateString()
       const stored = JSON.parse(raw) as { date?: string; tickets?: Ticket[] } | Ticket[]
 
-      // Ancien format (tableau brut) ou date différente → réinitialisation journalière
-      if (Array.isArray(stored) || stored.date !== today) {
+      // V1.1 : plus de réinitialisation à minuit — les appels non remis restent
+      // affichés. Le serveur (polling) reste la référence et retire les dossiers remis.
+      if (Array.isArray(stored)) {
         localStorage.removeItem(DISPLAY_QUEUE_STORAGE_KEY)
         return
       }
@@ -311,7 +318,7 @@ export default function QueueDisplayPage() {
     ttsPlayingRef.current = true
 
     const ctx = audioCtxRef.current
-    const nomLisible = ticket.nom
+    const nomLisible = (ticket.annonce || ticket.nom)
       .toLowerCase()
       .replace(/\b\w/g, c => c.toUpperCase())
     const msg = `${nomLisible}, veuillez vous rendre ${guichetDestination(ticket.guichet)}`
@@ -346,36 +353,38 @@ export default function QueueDisplayPage() {
     }
   }
 
-  const handleNewTicket = useCallback((data: IncomingCallPayload) => {
+  /**
+   * @param silent  true pour un appel ancien récupéré du serveur (rechargement,
+   *                reprise après coupure) : affiché sans annonce vocale ni bandeau.
+   */
+  const handleNewTicket = useCallback((data: IncomingCallPayload, silent = false) => {
     const parsedCalledAt = data.called_at ? Date.parse(data.called_at) : NaN
     const calledAt = Number.isFinite(parsedCalledAt) ? parsedCalledAt : Date.now()
-    const lastSeen = lastCallAtByIdRef.current.get(data.numero)
+    const cle = data.cle || data.numero
+    if (!cle) return
+    const lastSeen = lastCallAtByIdRef.current.get(cle)
     if (typeof lastSeen === 'number' && calledAt <= lastSeen) return
-    lastCallAtByIdRef.current.set(data.numero, calledAt)
+    lastCallAtByIdRef.current.set(cle, calledAt)
 
-    // Réinitialise le compteur journalier à minuit
-    const today = new Date().toDateString()
-    if (lastDateRef.current !== today) {
-      lastDateRef.current = today
-      dailyCounterRef.current = 0
-      callOrderRef.current = new Map()
-      lastCallAtByIdRef.current = new Map()
-    }
+    // V1.1 : plus de remise à zéro à minuit (les dossiers non remis restent affichés).
+    // Le compteur d'ordre ne repart à zéro que lorsque l'écran est vide.
+    lastDateRef.current = new Date().toDateString()
 
     // Attribue le numéro d'ordre (stable si rappel du même usager)
     let displayNum: number
-    if (callOrderRef.current.has(data.numero)) {
-      displayNum = callOrderRef.current.get(data.numero)!
+    if (callOrderRef.current.has(cle)) {
+      displayNum = callOrderRef.current.get(cle)!
     } else {
       dailyCounterRef.current += 1
       displayNum = dailyCounterRef.current
-      callOrderRef.current.set(data.numero, displayNum)
+      callOrderRef.current.set(cle, displayNum)
     }
 
     const ticket: Ticket = {
-      id: data.numero,           // clé stable = numéro dossier
+      id: cle,                   // clé stable (jamais affichée)
       numero: data.numero,
       nom: data.nom,
+      annonce: data.annonce ?? undefined,
       guichet: String(data.guichet),
       priorite: data.priorite ?? false,
       calledAt,
@@ -383,8 +392,16 @@ export default function QueueDisplayPage() {
       displayNum,
     }
 
-    // Supprime l'ancienne entrée si présente, remet en tête
-    setTickets(prev => [ticket, ...prev.filter(t => t.id !== data.numero)].slice(0, MAX_TICKETS))
+    // Supprime l'ancienne entrée si présente, insère à sa place chronologique
+    setTickets(prev => [ticket, ...prev.filter(t => t.id !== cle)]
+      .sort((a, b) => b.calledAt - a.calledAt)
+      .slice(0, MAX_TICKETS))
+
+    if (silent) {
+      setLatestTicket(cur => (!cur || cur.calledAt < calledAt ? ticket : cur))
+      return
+    }
+
     setLatestTicket(ticket)
     if (bannerTimer.current) clearTimeout(bannerTimer.current)
     bannerTimer.current = setTimeout(() => { }, BANNER_TTL)
@@ -392,17 +409,36 @@ export default function QueueDisplayPage() {
     speak(ticket)
   }, [speak])
 
+  /** Retire de l'écran les tickets que le serveur ne considère plus comme en attente. */
+  const reconcileWithServer = useCallback((numerosEnAttente: Set<string>) => {
+    setTickets(prev => {
+      const next = prev.filter(t => numerosEnAttente.has(t.id))
+      if (next.length === prev.length) return prev
+      for (const t of prev) {
+        if (!numerosEnAttente.has(t.id)) lastCallAtByIdRef.current.delete(t.id)
+      }
+      ttsQueueRef.current = ttsQueueRef.current.filter(t => numerosEnAttente.has(t.id))
+      setLatestTicket(next[0] ?? null)
+      if (next.length === 0) {
+        dailyCounterRef.current = 0
+        callOrderRef.current = new Map()
+      }
+      return next
+    })
+  }, [])
+
   const handleTicketRemoved = useCallback((data: IncomingRemovalPayload) => {
-    if (!data?.numero) return
+    const cle = data?.cle || data?.numero
+    if (!cle) return
 
     setTickets(prev => {
-      const next = prev.filter(t => t.id !== data.numero)
+      const next = prev.filter(t => t.id !== cle)
       setLatestTicket(next[0] ?? null)
       return next
     })
 
-    ttsQueueRef.current = ttsQueueRef.current.filter(t => t.id !== data.numero)
-    lastCallAtByIdRef.current.delete(data.numero)
+    ttsQueueRef.current = ttsQueueRef.current.filter(t => t.id !== cle)
+    lastCallAtByIdRef.current.delete(cle)
   }, [])
 
   useEffect(() => {
@@ -493,11 +529,20 @@ export default function QueueDisplayPage() {
         if (!res.ok || stopped) return
 
         const payload = await res.json() as { data?: IncomingCallPayload[] }
-        const rows = Array.isArray(payload?.data) ? payload.data : []
+        if (!Array.isArray(payload?.data)) return
+        const rows = payload.data
+
+        // 1. Retire ce qui a été remis (ou n'est plus en attente) pendant une coupure WS
+        reconcileWithServer(new Set(rows.map(r => r.cle || r.numero)))
+
+        // 2. Ajoute les appels manquants ; seuls les appels récents sont annoncés
         rows
           .slice()
           .sort((a, b) => Date.parse(a.called_at ?? '') - Date.parse(b.called_at ?? ''))
-          .forEach(row => handleNewTicket(row))
+          .forEach(row => {
+            const age = Date.now() - Date.parse(row.called_at ?? '')
+            handleNewTicket(row, !(age < RECENT_CALL_SPEAK_MS))
+          })
       } catch {
         // Le WS reste prioritaire; le polling est un filet de sécurité silencieux.
       }
@@ -509,7 +554,7 @@ export default function QueueDisplayPage() {
       stopped = true
       clearInterval(t)
     }
-  }, [handleNewTicket])
+  }, [handleNewTicket, reconcileWithServer])
 
   function initAudioCtx() {
     try {

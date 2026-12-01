@@ -7,45 +7,86 @@ import { useAuth } from '@/hooks/useAuth'
 import {
   LayoutDashboard, FolderOpen, LogOut, Truck,
   ClipboardCheck, ChevronRight, UserCog, PackageCheck, BarChart3, PhoneCall,
+  PieChart, Store, ScrollText, Inbox, Activity, MonitorSmartphone,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import NotificationBell from '@/components/NotificationBell'
+import DisponibiliteAgent from '@/components/DisponibiliteAgent'
+import { authApi } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
+import type { Utilisateur } from '@/types'
 
 const navItems = [
   {
     href: '/dashboard',
     label: 'Tableau de bord',
     icon: LayoutDashboard,
-    roles: ['guichetier', 'validateur', 'superviseur'],
+    roles: ['guichetier', 'validateur', 'superviseur', 'administrateur'],
   },
   {
     href: '/dossiers',
     label: 'Dossiers',
     icon: FolderOpen,
-    roles: ['guichetier', 'validateur', 'superviseur'],
+    roles: ['guichetier', 'validateur', 'superviseur', 'administrateur'],
+  },
+  {
+    href: '/preenregistrements',
+    label: 'Demandes préenregistrées',
+    icon: Inbox,
+    roles: ['guichetier', 'superviseur', 'administrateur'],
+  },
+  {
+    href: '/supervision',
+    label: 'Supervision accueil',
+    icon: Activity,
+    roles: ['superviseur', 'administrateur'],
   },
   {
     href: '/validations',
     label: 'Validations',
     icon: ClipboardCheck,
-    roles: ['validateur', 'superviseur'],
+    roles: ['validateur', 'superviseur', 'administrateur'],
   },
   {
     href: '/sorties',
     label: 'Sorties',
     icon: PackageCheck,
-    roles: ['superviseur'],
+    roles: ['superviseur', 'administrateur'],
   },
   {
     href: '/rapport',
     label: 'Rapport',
     icon: BarChart3,
-    roles: ['superviseur'],
+    roles: ['superviseur', 'administrateur'],
+  },
+  {
+    href: '/admin/statistiques',
+    label: 'Statistiques & BI',
+    icon: PieChart,
+    roles: ['administrateur'],
   },
   {
     href: '/admin/utilisateurs',
     label: 'Utilisateurs',
     icon: UserCog,
+    roles: ['administrateur'],
+  },
+  {
+    href: '/admin/guichets',
+    label: 'Guichets',
+    icon: Store,
+    roles: ['administrateur'],
+  },
+  {
+    href: '/admin/bornes',
+    label: "Bornes d'accueil",
+    icon: MonitorSmartphone,
+    roles: ['administrateur'],
+  },
+  {
+    href: '/admin/journal',
+    label: "Journal d'audit",
+    icon: ScrollText,
     roles: ['administrateur'],
   },
   {
@@ -76,15 +117,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.replace('/login')
       return
     }
-    // Redirect admin away from non-admin pages (sauf /appel)
-    if (role === 'administrateur' && !pathname.startsWith('/admin') && pathname !== '/appel') {
-      router.replace('/admin/utilisateurs')
-    }
+    // V1.1 : l'administrateur a accès à tous les écrans métier (plus de redirection).
     // Redirect appelant to their dedicated page
     if (role === 'appelant' && pathname !== '/appel') {
       router.replace('/appel')
     }
   }, [user, loading, logout, router, pathname, role])
+
+  // V1.2 : le profil mémorisé n'est qu'un cache d'affichage. Au chargement,
+  // la session (cookie HttpOnly) est revalidée auprès du serveur ; un 401
+  // efface le profil et renvoie vers /login (intercepteur api.ts).
+  useEffect(() => {
+    if (loading) return
+    authApi.me()
+      .then(({ data }) => {
+        const profil = (data?.data ?? data) as Utilisateur
+        if (profil?.id) useAuthStore.getState().setAuth(profil)
+      })
+      .catch(() => { /* 401 géré par l'intercepteur */ })
+  }, [loading])
 
   if (loading || !user) {
     return (
@@ -167,7 +218,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main */}
       <main className="flex-1 ml-64 min-h-screen">
         <div className="max-w-7xl mx-auto p-6">
-          <div className="flex items-center justify-end mb-5">
+          <div className="flex items-center justify-end gap-4 mb-5">
+            {/* V1.2 : disponibilité explicite (agents de guichet uniquement) */}
+            <div className="flex-1 min-w-0"><DisponibiliteAgent /></div>
             <NotificationBell />
           </div>
           {children}

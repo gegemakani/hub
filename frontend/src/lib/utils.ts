@@ -110,3 +110,21 @@ export function getErrorMessage(error: unknown): string {
 export function getInitials(prenom: string, nom: string): string {
   return `${prenom[0] ?? ''}${nom[0] ?? ''}`.toUpperCase()
 }
+
+/**
+ * Lit les informations de pagination d'une réponse Laravel.
+ * Les collections de resources placent la pagination dans `meta`
+ * ({ data, links, meta: { total, last_page, … } }) ; un paginateur brut
+ * les place à la racine. Gère les deux formats (correctif V1.1).
+ */
+export function lirePagination(res: unknown): { total: number; lastPage: number; perPage: number; currentPage: number } {
+  const r = (res ?? {}) as Record<string, unknown>
+  const m = (r.meta ?? r) as Record<string, unknown>
+  const num = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v) ? v : def)
+  return {
+    total:       num(m.total, Array.isArray(r.data) ? r.data.length : 0),
+    lastPage:    num(m.last_page, 1),
+    perPage:     num(m.per_page, 15),
+    currentPage: num(m.current_page, 1),
+  }
+}

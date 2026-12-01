@@ -14,3 +14,27 @@ storage/
 # OS
 .DS_Store
 Thumbs.db
+# Documentation interne (non versionnée)
+PRESENTATION_DGTT_HUB.md
+
+# Sauvegardes de base de données (jamais versionnées)
+backups/
+*.dump
+*.dump.sha256
+
+# Tests
+.phpunit.result.cache
+
+# V1.2 — secrets, certificats et sauvegardes chiffrées (jamais versionnés)
+frontend/.env.local
+docker/gateway/certs/
+pki/
+*.key
+*.pem
+!dgtt_hub_tv/assets/certs/dgtt-ca.pem
+*.p12
+*.jks
+*.keystore
+*.enc
+*.age
+sauvegardes/

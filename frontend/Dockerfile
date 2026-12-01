@@ -1,5 +1,5 @@
 # ── Stage 1 : Build Next.js ──────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -31,13 +31,18 @@ ENV INTERNAL_API_URL=$INTERNAL_API_URL
 RUN npm run build
 
 # ── Stage 2 : Image de production minimale ───────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 
-RUN addgroup --system --gid 1001 nodejs \
+# Correctifs de sécurité Alpine à chaque build ; npm/npx retirés de l'image
+# d'exécution (inutiles pour `node server.js`, source de vulnérabilités)
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+ && addgroup --system --gid 1001 nodejs \
  && adduser  --system --uid 1001 nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

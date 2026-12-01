@@ -2,6 +2,9 @@
 const nextConfig = {
   transpilePackages: ['pdfjs-dist'],
 
+  // V1.2 : ne pas annoncer la technologie utilisée (en-tête X-Powered-By)
+  poweredByHeader: false,
+
   webpack: (config) => {
     // pdfjs-dist tente de require('canvas') côté serveur — on l'ignore côté client
     config.resolve.alias['canvas'] = false
@@ -27,6 +30,11 @@ const nextConfig = {
       {
         source:      '/api/:path*',
         destination: `${apiBase}/api/:path*`,
+      },
+      {
+        // V1.2 — cookie CSRF de Sanctum (authentification SPA par cookie)
+        source:      '/sanctum/:path*',
+        destination: `${apiBase}/sanctum/:path*`,
       },
     ]
   },

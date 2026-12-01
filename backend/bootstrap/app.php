@@ -15,21 +15,46 @@ return Application::configure(basePath: dirname(__DIR__))
         web:      __DIR__ . '/../routes/web.php',
         api:      __DIR__ . '/../routes/api.php',
         commands: __DIR__ . '/../routes/console.php',
-        channels: __DIR__ . '/../routes/channels.php',
         health:   '/up',
+    )
+    // V1.2 : authentification des canaux privés sous /api (seul préfixe routé
+    // vers Laravel par la passerelle), avec la session Sanctum de l'agent.
+    ->withBroadcasting(
+        __DIR__ . '/../routes/channels.php',
+        ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum', 'compte.actif']],
     )
     ->withMiddleware(function (Middleware $middleware) {
 
-        // Prefixe /api appliqué à toutes les routes API
-        // Note : EnsureFrontendRequestsAreStateful retiré — on utilise Bearer tokens, pas les cookies SPA
+        // V1.2 — Sanctum en mode SPA : les requêtes du frontend (même origine,
+        // listée dans SANCTUM_STATEFUL_DOMAINS) sont authentifiées par cookie de
+        // session HttpOnly + protection CSRF. Les autres clients restent en Bearer.
         $middleware->group('api', [
-            'throttle:60,1',
+            \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+            // V1.2 : limiteur nommé « api » (600/min par agent authentifié, 60/min par IP sinon)
+            'throttle:api',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ]);
 
+        // V1.2 — Passerelle HTTPS : en-têtes X-Forwarded-* acceptés uniquement
+        // depuis les réseaux internes (Docker / réseau local du serveur)
+        $proxies = array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '')))));
+        if ($proxies !== []) {
+            $middleware->trustProxies(at: $proxies);
+        }
+
+        // V1.2 — Noms d'hôte acceptés (protection contre l'usurpation de l'en-tête Host)
+        $hotes = array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_HOSTS', '')))));
+        if ($hotes !== []) {
+            $hotes[] = 'nginx'; // appels internes du conteneur frontend
+            $middleware->trustHosts(at: array_map(fn ($h) => '^' . preg_quote($h, '/') . '$', $hotes), subdomains: false);
+        }
+
         // Alias de middleware disponibles dans les routes
         $middleware->alias([
-            'role' => CheckRole::class,
+            'role'        => CheckRole::class,
+            'audit.admin' => \App\Http\Middleware\JournaliserActionsAdministrateur::class,
+            'borne'       => \App\Http\Middleware\VerifierBorne::class,
+            'compte.actif' => \App\Http\Middleware\VerifierCompteActif::class,
         ]);
 
         // Force les réponses JSON pour toutes les requêtes API

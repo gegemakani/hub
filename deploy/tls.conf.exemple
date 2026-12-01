@@ -1,0 +1,19 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# DGTT Hub V1.2 — Configuration du renouvellement du certificat HTTPS
+# Copier en /etc/dgtt-hub/tls.conf (propriétaire root, droits 600).
+# ══════════════════════════════════════════════════════════════════════════════
+
+# interne     : autorité de certification interne (réseau local, adresse IP)
+# letsencrypt : nom de domaine public joignable depuis Internet
+MODE=interne
+
+PROJET_DIR=/opt/dgtt-hub
+
+# Mode interne : dossier de l'autorité (HORS dépôt, droits 700) et noms couverts
+PKI_DIR=/etc/dgtt-hub/pki
+NOMS="192.168.10.10 dgtt-hub.local"
+
+# Renouveler quand il reste moins de N jours
+RENOUVELER_AVANT_JOURS=30
+
+ALERTE_CMD='mail -s "DGTT Hub : certificat HTTPS" exploitation@exemple'

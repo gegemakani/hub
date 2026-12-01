@@ -5,7 +5,7 @@ import Link from 'next/link'
 import api from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { Search, Plus, FileText, ChevronLeft, ChevronRight, Calendar, X } from 'lucide-react'
-import { cn, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS } from '@/lib/utils'
+import { cn, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS, lirePagination } from '@/lib/utils'
 import type { Dossier, PaginatedResponse, StatutDossier, TypeService } from '@/types'
 
 export default function DossiersPage() {
@@ -35,8 +35,8 @@ export default function DossiersPage() {
 
       const { data } = await api.get<PaginatedResponse<Dossier>>('/api/dossiers', { params })
       setDossiers(data.data)
-      setLastPage(data.last_page)
-      setTotal(data.total)
+      setLastPage(lirePagination(data).lastPage)
+      setTotal(lirePagination(data).total)
     } finally {
       setLoading(false)
     }
@@ -52,7 +52,7 @@ export default function DossiersPage() {
           <h1 className="text-2xl font-bold text-gray-900">Dossiers</h1>
           <p className="text-sm text-gray-500 mt-0.5">{total} dossier{total > 1 ? 's' : ''} au total</p>
         </div>
-        {(user?.role === 'guichetier' || user?.role === 'superviseur') && (
+        {(user?.role === 'guichetier' || user?.role === 'superviseur' || user?.role === 'administrateur') && (
           <Link href="/dossiers/nouveau" className="btn-primary">
             <Plus className="w-4 h-4" />
             Nouveau dossier

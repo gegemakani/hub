@@ -9,7 +9,8 @@ class RemiseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isSuperviseur() ?? false;
+        // Superviseur et administrateur (V1.1)
+        return $this->user()?->peutGererRemises() ?? false;
     }
 
     public function rules(): array

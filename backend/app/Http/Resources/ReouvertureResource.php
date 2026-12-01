@@ -13,8 +13,9 @@ class ReouvertureResource extends JsonResource
             'id'               => $this->id,
             'dossier_id'       => $this->dossier_id,
             'raison'           => $this->raison,
+            // V1.2 : URL de l'API authentifiée et journalisée (plus d'URL publique /storage)
             'preuve_image_url' => $this->preuve_image
-                ? asset('storage/' . $this->preuve_image)
+                ? '/api/dossiers/' . $this->dossier_id . '/reouvertures/' . $this->id . '/preuve'
                 : null,
             'date_reouverture' => $this->date_reouverture?->toIso8601String(),
             'superviseur'      => new UtilisateurResource($this->whenLoaded('superviseur')),

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import api from '@/lib/api'
 import { BarChart3, Printer, Search, X, ChevronUp, ChevronDown } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, lirePagination } from '@/lib/utils'
 import type { Dossier } from '@/types'
 
 const TYPE_LABELS: Record<string, string> = {
@@ -38,7 +38,7 @@ function SortIcon({ col, active, dir }: { col: string; active: boolean; dir: Sor
 }
 
 export default function RapportPage() {
-  const { user } = useAuth()
+  const { user, peutConsulterRapports } = useAuth()
   const router   = useRouter()
 
   // Filtres
@@ -58,10 +58,10 @@ export default function RapportPage() {
   const [loading,  setLoading]  = useState(false)
   const [total,    setTotal]    = useState(0)
 
-  // Redirection si pas superviseur
+  // Redirection si ni superviseur ni administrateur
   useEffect(() => {
-    if (user && user.role !== 'superviseur') router.replace('/dashboard')
-  }, [user, router])
+    if (user && !peutConsulterRapports) router.replace('/dashboard')
+  }, [user, peutConsulterRapports, router])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -79,7 +79,7 @@ export default function RapportPage() {
 
       // Première page
       const first = await api.get('/api/dossiers', { params: { ...base, page: '1' } })
-      const lastPage: number = first.data.last_page ?? 1
+      const lastPage: number = lirePagination(first.data).lastPage
       let all: Dossier[] = first.data.data ?? []
 
       // Pages suivantes en parallèle
@@ -93,7 +93,7 @@ export default function RapportPage() {
       }
 
       setDossiers(all)
-      setTotal(first.data.total ?? all.length)
+      setTotal(lirePagination(first.data).total || all.length)
     } finally {
       setLoading(false)
     }
@@ -167,7 +167,7 @@ export default function RapportPage() {
     return { label: 'Aucune', color: 'bg-gray-100 text-gray-500' }
   }
 
-  if (user?.role !== 'superviseur') return null
+  if (!peutConsulterRapports) return null
 
   return (
     <div>

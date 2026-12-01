@@ -1,0 +1,11 @@
+# DGTT Hub V1.2 — Sauvegarde quotidienne chiffrée
+[Unit]
+Description=DGTT Hub — Sauvegarde quotidienne chiffrée (planification)
+
+[Timer]
+OnCalendar=*-*-* 01:30:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

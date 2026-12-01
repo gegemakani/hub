@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
+import { lirePagination } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import api from '@/lib/api'
@@ -64,7 +65,7 @@ function RapportImprimer() {
     ;(async () => {
       try {
         const first = await api.get('/api/dossiers', { params: { ...p, page: '1' } })
-        const lastPage: number = first.data.last_page ?? 1
+        const lastPage: number = lirePagination(first.data).lastPage
         let all: Dossier[] = first.data.data ?? []
 
         if (lastPage > 1) {

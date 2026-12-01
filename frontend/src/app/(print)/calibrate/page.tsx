@@ -18,9 +18,9 @@ export default function CalibratePage() {
 
     import('pdfjs-dist').then(pdfjsLib => {
       if (cancelled) return
-      pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js'
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 
-      pdfjsLib.getDocument(`/templates/${pdf}.pdf`).promise.then(doc => {
+      pdfjsLib.getDocument({ url: `/templates/${pdf}.pdf` }).promise.then(doc => {
         if (cancelled) return
         doc.getPage(1).then(page => {
           if (cancelled) return
@@ -29,7 +29,7 @@ export default function CalibratePage() {
           canvas.height = vp.height
           setSize({ w: vp.width, h: vp.height })
           const ctx = canvas.getContext('2d')!
-          renderTask = page.render({ canvasContext: ctx, viewport: vp })
+          renderTask = page.render({ canvas, canvasContext: ctx, viewport: vp })
         })
       })
     })

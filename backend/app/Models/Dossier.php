@@ -194,6 +194,17 @@ class Dossier extends Model
         return $this->hasMany(Reouverture::class);
     }
 
+    public function appels(): HasMany
+    {
+        return $this->hasMany(Appel::class);
+    }
+
+    /** Dernier appel vers un guichet (file d'attente) */
+    public function dernierAppel(): HasOne
+    {
+        return $this->hasOne(Appel::class)->latestOfMany();
+    }
+
     /** Dernière réouverture */
     public function derniereReouverture(): HasOne
     {

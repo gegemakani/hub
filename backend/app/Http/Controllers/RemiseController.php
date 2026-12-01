@@ -8,14 +8,11 @@ use App\Http\Resources\RemiseResource;
 use App\Models\Dossier;
 use App\Models\Remise;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class RemiseController extends Controller
 {
-    private const RECENT_CALLS_CACHE_KEY = 'display_queue_recent_calls_v1';
-
     /**
      * POST /api/dossiers/{dossier}/remise
      * Enregistre la remise d'un document à l'usager.
@@ -44,19 +41,11 @@ class RemiseController extends Controller
             'agent_id' => $request->user()->id,
         ]);
 
-        // Retrait de l'écran file d'attente (non bloquant — Reverb peut être hors ligne)
+        // V1.1 : TOUTE remise (provisoire ou définitive) retire le dossier de la file
+        // d'attente des usagers. La file étant calculée depuis la base, aucun cache
+        // n'est à mettre à jour ; l'événement rafraîchit immédiatement les écrans connectés
+        // (les écrans hors ligne se resynchronisent au prochain rafraîchissement).
         try {
-            $recentCalls = Cache::get(self::RECENT_CALLS_CACHE_KEY, []);
-            if (!is_array($recentCalls)) {
-                $recentCalls = [];
-            }
-
-            $recentCalls = array_values(array_filter($recentCalls, function (array $row) use ($dossier): bool {
-                return ($row['numero'] ?? null) !== $dossier->numero_dossier;
-            }));
-
-            Cache::put(self::RECENT_CALLS_CACHE_KEY, $recentCalls, now()->endOfDay());
-
             broadcast(new TicketRemoved(
                 numero: $dossier->numero_dossier,
                 removedAt: now()->toIso8601String(),

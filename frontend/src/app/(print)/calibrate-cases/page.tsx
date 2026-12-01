@@ -33,9 +33,9 @@ export default function CalibrateBoxesPage() {
 
     import('pdfjs-dist').then(pdfjsLib => {
       if (cancelled) return
-      pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js'
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 
-      pdfjsLib.getDocument('/templates/PC.pdf').promise.then(doc => {
+      pdfjsLib.getDocument({ url: '/templates/PC.pdf' }).promise.then(doc => {
         if (cancelled) return
         doc.getPage(1).then(page => {
           if (cancelled) return
@@ -57,7 +57,7 @@ export default function CalibrateBoxesPage() {
     setSize({ w: viewport.width, h: viewport.height })
 
     const ctx = canvas.getContext('2d')!
-    page.render({ canvasContext: ctx, viewport }).promise
+    page.render({ canvas, canvasContext: ctx, viewport }).promise
   }
 
   const handleZoomChange = (newScale: number) => {
