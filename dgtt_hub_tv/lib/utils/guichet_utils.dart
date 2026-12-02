@@ -45,11 +45,11 @@ class GuichetUtils {
     return TypeGuichet.autre;
   }
 
-  /// Libellé affiché : « GUICHET 04 », « CAISSE », « BIOMÉTRIE ».
+  /// Libellé affiché : « GUICHET N°4 », « CAISSE », « BIOMÉTRIE ».
   static String libelle(String guichet) {
     switch (type(guichet)) {
       case TypeGuichet.guichet:
-        return 'GUICHET ${numero(guichet)!.toString().padLeft(2, '0')}';
+        return 'GUICHET N°${numero(guichet)}';
       case TypeGuichet.caisse:
         return 'CAISSE';
       case TypeGuichet.biometrie:

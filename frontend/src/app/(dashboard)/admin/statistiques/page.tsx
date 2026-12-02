@@ -13,6 +13,7 @@ import { StatCard } from '@/components/ui/StatCard'
 import BarresHorizontales from '@/components/charts/BarresHorizontales'
 import ColonnesEmpilees, { type Serie } from '@/components/charts/ColonnesEmpilees'
 import type { StatFiltres, StatistiquesResponse } from '@/types'
+import { libelleGuichet } from '@/lib/utils'
 
 // Palette catégorielle validée (ordre fixe, 3 séries) — voir compte rendu V1.1
 const SERIES_STATUT: Serie[] = [
@@ -305,7 +306,7 @@ export default function StatistiquesPage() {
                 )}
                 {d?.par_agent.map(a => (
                   <tr key={a.utilisateur_id} className="hover:bg-gray-50">
-                    <td className="px-5 py-2 font-medium text-gray-900">{a.nom}{a.guichet && <span className="block text-xs text-gray-400 font-normal">{a.guichet}</span>}</td>
+                    <td className="px-5 py-2 font-medium text-gray-900">{a.nom}{a.guichet && <span className="block text-xs text-gray-400 font-normal">{libelleGuichet(a.guichet)}</span>}</td>
                     <td className="px-3 py-2 text-gray-600">{a.role ?? '—'}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{n(a.dossiers_crees)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{n(a.decisions)}</td>

@@ -8,6 +8,24 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// ── Libellé des guichets ──────────────────────────────────────────────────
+
+/**
+ * Libellé affiché aux usagers et aux agents (le code G01… reste l'identifiant
+ * technique). « G07 » | « Guichet 07 » → « Guichet n°7 » ; CAISSE → « Caisse » ;
+ * BIO → « Biométrie ». Idempotent. Même règle que Guichet::libellePublic (PHP).
+ */
+export function libelleGuichet(guichet: string | null | undefined): string {
+  const g = (guichet ?? '').trim()
+  if (!g) return ''
+  const chiffres = g.match(/\d+/)
+  if (chiffres) return `Guichet n°${parseInt(chiffres[0], 10)}`
+  const k = g.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  if (k.includes('cais')) return 'Caisse'
+  if (k.includes('bio')) return 'Biométrie'
+  return g
+}
+
 // ── Formatage dates ───────────────────────────────────────────────────────
 
 export function formatDate(dateStr: string | null | undefined): string {

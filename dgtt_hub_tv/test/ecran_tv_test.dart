@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('APPEL EN COURS'), findsOneWidget);
     expect(find.text('JEAN-PIERRE MABIALA'), findsWidgets);
-    expect(find.text('GUICHET 04'), findsWidgets);
+    expect(find.text('GUICHET N°4'), findsWidgets);
   });
 
   testWidgets('caisse et biométrie distinguées', (tester) async {

@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import api from '@/lib/api'
 import { ArrowLeft, User, FolderOpen, AlertCircle } from 'lucide-react'
-import { formatDate, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS, cn } from '@/lib/utils'
+import { formatDate, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS, cn, libelleGuichet } from '@/lib/utils'
 import type { Usager, Dossier } from '@/types'
 
 export default function UsagerDetailPage() {
@@ -122,7 +122,7 @@ export default function UsagerDetailPage() {
                       {d.numero_dossier}
                     </td>
                     <td className="px-3 py-3 text-xs text-gray-500">{TYPE_SERVICE_LABELS[d.type_service]}</td>
-                    <td className="px-3 py-3 text-xs text-gray-500">{d.guichet?.numero}</td>
+                    <td className="px-3 py-3 text-xs text-gray-500">{libelleGuichet(d.guichet?.numero)}</td>
                     <td className="px-3 py-3 text-xs text-gray-500 whitespace-nowrap">
                       {formatDateTime(d.date_soumission)}
                     </td>

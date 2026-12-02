@@ -1,7 +1,9 @@
 # ══════════════════════════════════════════════════════════════════════════════
 # DGTT Hub V1.2 — Pile de production
 # ══════════════════════════════════════════════════════════════════════════════
-# Seule la PASSERELLE est exposée (80 → redirection, 443 → HTTPS / WSS).
+# Seule la PASSERELLE est exposée (80 → redirection, HTTPS_PORT → HTTPS / WSS).
+# Port HTTPS public : HTTPS_PORT (443 par défaut). S'il diffère de 443,
+# PUBLIC_HOST doit valoir SERVER_HOST:HTTPS_PORT (ex. 192.168.10.10:3097).
 # Base de données, API, Reverb et frontend ne sont joignables que sur le réseau
 # Docker interne. Les secrets sont OBLIGATOIRES (aucune valeur par défaut).
 # ══════════════════════════════════════════════════════════════════════════════
@@ -11,7 +13,7 @@ x-backend-env: &backend-env
   APP_ENV:       production
   APP_DEBUG:     "false"
   APP_KEY:       ${APP_KEY:?APP_KEY manquant dans .env}
-  APP_URL:       https://${SERVER_HOST:?SERVER_HOST manquant dans .env}
+  APP_URL:       https://${PUBLIC_HOST:-${SERVER_HOST:?SERVER_HOST manquant dans .env}}
   DB_CONNECTION: pgsql
   DB_HOST:       db
   DB_PORT:       5432
@@ -65,8 +67,8 @@ services:
       SESSION_HTTP_ONLY:     "true"
       SESSION_SAME_SITE:     lax
       SESSION_ENCRYPT:       "true"
-      SANCTUM_STATEFUL_DOMAINS: ${SERVER_HOST}
-      FRONTEND_URL:          https://${SERVER_HOST}
+      SANCTUM_STATEFUL_DOMAINS: ${PUBLIC_HOST:-${SERVER_HOST}}
+      FRONTEND_URL:          https://${PUBLIC_HOST:-${SERVER_HOST}}
       TRUSTED_PROXIES:       ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
       TRUSTED_HOSTS:         ${TRUSTED_HOSTS:-${SERVER_HOST}}
       # ── Synthèse vocale : moteur local (aucun nom envoyé hors du réseau) ─
@@ -136,11 +138,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL:          https://${SERVER_HOST}
+        NEXT_PUBLIC_API_URL:          https://${PUBLIC_HOST:-${SERVER_HOST}}
         NEXT_PUBLIC_REVERB_APP_KEY:   ${REVERB_APP_KEY}
         # Vide = le navigateur utilise window.location.hostname
         NEXT_PUBLIC_REVERB_HOST:      ""
-        NEXT_PUBLIC_REVERB_PORT:      "443"
+        NEXT_PUBLIC_REVERB_PORT:      "${HTTPS_PORT:-443}"
         NEXT_PUBLIC_REVERB_SCHEME:    https
         INTERNAL_API_URL:             http://nginx:80
     restart: unless-stopped
@@ -155,10 +157,13 @@ services:
     image: nginx:stable-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # HTTP_BIND : redirection HTTP → HTTPS (80 par défaut). Pour n'exposer QUE le
+      # port HTTPS, la limiter au serveur lui-même : HTTP_BIND=127.0.0.1:3080
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     environment:
       SERVER_NAME:       ${SERVER_HOST}
+      HTTPS_PORT:        ${HTTPS_PORT:-443}
       UPSTREAM_FRONTEND: frontend:3000
       UPSTREAM_API:      nginx:80
       UPSTREAM_REVERB:   reverb:8080

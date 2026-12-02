@@ -6,7 +6,7 @@ import {
   IdCard, Car, Info, ArrowLeft, Home, CheckCircle2, Clock, FilePlus2, Copy, Hammer, SearchX,
   ShieldAlert, HelpCircle, Loader2, User, UserRound, Settings, Maximize,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, libelleGuichet } from '@/lib/utils'
 
 /**
  * V1.2 — BORNE TACTILE D'ACCUEIL DE LA DGTT.
@@ -407,8 +407,8 @@ export default function BornePage() {
               <>
                 <CheckCircle2 className="w-28 h-28 mx-auto text-green-600" />
                 <p className="text-4xl font-extrabold" style={{ color: VERT }}>VOTRE DEMANDE A BIEN ÉTÉ ENREGISTRÉE.</p>
-                <p className="text-3xl">Veuillez vous présenter au guichet</p>
-                <p className="text-8xl font-black tracking-wider" style={{ color: VERT }}>{resultat.guichet.numero}</p>
+                <p className="text-3xl">Veuillez vous présenter au</p>
+                <p className="text-8xl font-black" style={{ color: VERT }}>{libelleGuichet(resultat.guichet.numero)}</p>
                 <p className="text-2xl text-gray-600">Un agent vous prendra en charge dans quelques instants.</p>
               </>
             ) : (
@@ -427,8 +427,8 @@ export default function BornePage() {
           <Final compteRebours={compteRebours} onTerminer={reinitialiser}>
             <Info className="w-28 h-28 mx-auto" style={{ color: VERT }} />
             <p className="text-4xl font-extrabold" style={{ color: VERT }}>Votre demande concerne un renseignement.</p>
-            <p className="text-3xl">Veuillez vous présenter au guichet</p>
-            <p className="text-8xl font-black tracking-wider" style={{ color: VERT }}>{resultat?.guichet?.numero ?? 'G07'}</p>
+            <p className="text-3xl">Veuillez vous présenter au</p>
+            <p className="text-8xl font-black" style={{ color: VERT }}>{libelleGuichet(resultat?.guichet?.numero ?? 'G07')}</p>
           </Final>
         )}
       </main>

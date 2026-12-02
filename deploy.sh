@@ -44,6 +44,14 @@ for cle_min in APP_KEY:40 DB_PASSWORD:16 ADMIN_PASSWORD:12 REVERB_APP_ID:6 REVER
 done
 [ "$(lire REVERB_APP_KEY)" != "$(lire REVERB_APP_SECRET)" ] || arreter "REVERB_APP_KEY et REVERB_APP_SECRET doivent être différents."
 
+# Port HTTPS public : PUBLIC_HOST doit refléter un port différent de 443
+PORT_HTTPS="$(lire HTTPS_PORT)"; PORT_HTTPS="${PORT_HTTPS:-443}"
+[[ "$PORT_HTTPS" =~ ^[0-9]+$ ]] || arreter "HTTPS_PORT doit être un numéro de port."
+HOTE_PUBLIC="$(lire PUBLIC_HOST)"; HOTE_PUBLIC="${HOTE_PUBLIC:-$(lire SERVER_HOST)}"
+if [ "$PORT_HTTPS" != "443" ] && [ "$HOTE_PUBLIC" != "$(lire SERVER_HOST):$PORT_HTTPS" ]; then
+  arreter "HTTPS_PORT=$PORT_HTTPS : PUBLIC_HOST doit valoir $(lire SERVER_HOST):$PORT_HTTPS dans .env."
+fi
+
 if [ "$(lire AUTO_MIGRATE)" = "true" ]; then
   echo "⚠  AUTO_MIGRATE=true : les migrations s'exécuteraient au démarrage des conteneurs."
   echo "   En production, mettez AUTO_MIGRATE=false (ce script migre après sauvegarde)."
@@ -140,9 +148,8 @@ echo ""
 echo "==> Pièces justificatives encore sur le disque public (simulation) :"
 docker compose exec -T backend php artisan dgtt:preuves:securiser --no-ansi || true
 
-SERVER_HOST=$(lire SERVER_HOST)
 echo ""
 echo "✅  Déploiement terminé."
-echo "   Application : https://${SERVER_HOST}/"
-echo "   Temps réel  : wss://${SERVER_HOST}/app/…"
+echo "   Application : https://${HOTE_PUBLIC}/"
+echo "   Temps réel  : wss://${HOTE_PUBLIC}/app/…"
 echo "   Retour arrière : docs/securite/08_GUIDE_DEPLOIEMENT_RETOUR_ARRIERE.md"

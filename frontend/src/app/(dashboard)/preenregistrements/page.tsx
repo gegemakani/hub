@@ -12,7 +12,7 @@ import { createEcho } from '@/lib/echo'
 import { useAuth } from '@/hooks/useAuth'
 import { Modal } from '@/components/ui/Modal'
 import { signalerDisponibilite } from '@/components/DisponibiliteAgent'
-import { cn, formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime, libelleGuichet } from '@/lib/utils'
 import { STATUT_PRE_COLORS, STATUT_PRE_LABELS, EVENEMENT_LABELS, demandeLibelle } from '@/lib/preenregistrement'
 import type { GuichetSupervision, Preenregistrement, StatutPreenregistrement } from '@/types'
 
@@ -195,7 +195,7 @@ export default function PreenregistrementsPage() {
                       <span className={cn('inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full', STATUT_PRE_COLORS[p.statut])}>
                         {STATUT_PRE_LABELS[p.statut]}
                       </span>
-                      <p className="text-xs text-gray-500 mt-1">{p.guichet ? `Guichet ${p.guichet.numero}` : '—'}</p>
+                      <p className="text-xs text-gray-500 mt-1">{p.guichet ? libelleGuichet(p.guichet.numero) : '—'}</p>
                     </div>
                   </button>
                 </li>
@@ -225,7 +225,7 @@ export default function PreenregistrementsPage() {
                 <dt className="text-gray-500 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> Adresse</dt><dd className="font-medium">{selection.adresse}</dd>
                 {selection.motif_texte && (<><dt className="text-gray-500">Motif du duplicata</dt><dd className="font-medium">{selection.motif_texte}</dd></>)}
                 <dt className="text-gray-500">Arrivée</dt><dd>{formatDateTime(selection.arrivee_at)}</dd>
-                <dt className="text-gray-500">Guichet affecté</dt><dd>{selection.guichet ? `${selection.guichet.numero} — ${selection.guichet.libelle}` : 'En attente'}</dd>
+                <dt className="text-gray-500">Guichet affecté</dt><dd>{selection.guichet ? libelleGuichet(selection.guichet.numero) : 'En attente'}</dd>
                 {selection.agent && (<><dt className="text-gray-500">Agent</dt><dd>{selection.agent.nom_complet}</dd></>)}
                 <dt className="text-gray-500">Appels</dt>
                 <dd>{selection.nb_appels > 0 ? `${selection.nb_appels} — dernier à ${formatDateTime(selection.dernier_appel_at)}` : 'Aucun'}</dd>

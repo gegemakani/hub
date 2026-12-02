@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { fileAppelApi, dossiersApi, guichetsApi } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { Search, PhoneCall, CheckCircle, Loader2, Clock } from 'lucide-react'
-import { cn, formatDateTime, TYPE_SERVICE_LABELS } from '@/lib/utils'
+import { cn, formatDateTime, TYPE_SERVICE_LABELS, libelleGuichet } from '@/lib/utils'
 import toast from 'react-hot-toast'
 import type { Dossier, Guichet } from '@/types'
 
@@ -81,7 +81,7 @@ export default function AppelPage() {
     }
   }
 
-  const libelleGuichetCompte = user?.guichet?.libelle ?? (user?.guichet?.numero ? `Guichet ${user.guichet.numero}` : null)
+  const libelleGuichetCompte = user?.guichet ? libelleGuichet(user.guichet.numero || user.guichet.libelle) : null
 
   return (
     <div>
@@ -184,7 +184,7 @@ export default function AppelPage() {
                     {wasCalled && d.dernier_appel && (
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700"
-                        title={`Dernier appel : ${formatDateTime(d.dernier_appel.called_at)} — ${d.dernier_appel.guichet}`}
+                        title={`Dernier appel : ${formatDateTime(d.dernier_appel.called_at)} — ${libelleGuichet(d.dernier_appel.guichet)}`}
                       >
                         <Clock className="w-3 h-3" />
                         Appelé {nbAppels > 1 ? `${nbAppels} fois` : ''} · {formatDateTime(d.dernier_appel.called_at)}

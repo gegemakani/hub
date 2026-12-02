@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import api, { preenregistrementsApi } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { ArrowLeft, Car, FileText, User, IdCard, Volume2, Loader2, Inbox, UserCheck, UserPlus } from 'lucide-react'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, libelleGuichet } from '@/lib/utils'
 import type { Preenregistrement, UsagerCorrespondant } from '@/types'
 import { signalerDisponibilite } from '@/components/DisponibiliteAgent'
 
@@ -73,7 +73,7 @@ export default function NouveauDossierPage() {
         if (d.service === 'permis') setMotifDuplicataP(d.motif_texte)
         else setCg(prev => ({ ...prev, motif_duplicata: d.motif_texte ?? '' }))
       }
-      if (d.dernier_appel_at && d.guichet) setDernierAppel({ guichet: d.guichet.libelle || d.guichet.numero, called_at: d.dernier_appel_at })
+      if (d.dernier_appel_at && d.guichet) setDernierAppel({ guichet: libelleGuichet(d.guichet.numero || d.guichet.libelle), called_at: d.dernier_appel_at })
     }).catch((err: any) => toast.error(err?.response?.data?.message || 'Demande préenregistrée inaccessible.'))
   }, [])
 
