@@ -6,7 +6,6 @@ import {
   IdCard, Car, Info, ArrowLeft, Home, CheckCircle2, Clock, FilePlus2, Copy, Hammer, SearchX,
   ShieldAlert, HelpCircle, Loader2, User, UserRound, Settings, Maximize,
 } from 'lucide-react'
-import ClavierVirtuel from '@/components/borne/ClavierVirtuel'
 import { cn } from '@/lib/utils'
 
 /**
@@ -16,6 +15,9 @@ import { cn } from '@/lib/utils'
  * dossier officiel, n'imprime rien et n'affiche aucun numéro de passage.
  * L'usager sera appelé par son nom. Les informations saisies sont effacées
  * après chaque session (confirmation, retour à l'accueil ou inactivité).
+ *
+ * Saisie : champs de formulaire standard, avec le clavier de l'appareil
+ * (clavier tactile du système de la borne ou clavier physique).
  */
 
 type Service = 'permis' | 'carte_grise'
@@ -48,12 +50,22 @@ const MOTIFS: { valeur: Motif; libelle: (s: Service) => string; icone: typeof Ha
   { valeur: 'vol', libelle: (s) => `Vol ${s === 'permis' ? 'du permis de conduire' : 'de la carte grise'}`, icone: ShieldAlert },
   { valeur: 'autre', libelle: (s) => (s === 'permis' ? 'Autres' : 'Autre'), icone: HelpCircle },
 ]
-const CHAMPS: { cle: Champ; libelle: string; mode: 'texte' | 'adresse' | 'telephone'; max: number }[] = [
+type Mode = 'texte' | 'adresse' | 'telephone'
+const CHAMPS: { cle: Champ; libelle: string; mode: Mode; max: number }[] = [
   { cle: 'nom', libelle: 'Nom', mode: 'texte', max: 100 },
   { cle: 'prenom', libelle: 'Prénom', mode: 'texte', max: 100 },
   { cle: 'telephone', libelle: 'Numéro de téléphone', mode: 'telephone', max: 20 },
   { cle: 'adresse', libelle: 'Adresse (quartier, ville)', mode: 'adresse', max: 255 },
 ]
+
+/** Filtre la saisie comme le fait la validation serveur (BorneController). */
+function nettoyer(c: Champ, v: string): string {
+  const max = c === 'motif_precision' ? 255 : CHAMPS.find((x) => x.cle === c)!.max
+  let r = v.replace(/\s+/g, ' ').replace(/^ /, '')
+  if (c === 'nom' || c === 'prenom') r = r.replace(/[^\p{L} '\-.]/gu, '')
+  if (c === 'telephone') r = r.replace(/[^0-9+ ]/g, '').replace(/(?!^)\+/g, '')
+  return r.slice(0, max)
+}
 
 export default function BornePage() {
   const [cle, setCle] = useState('')
@@ -97,12 +109,23 @@ export default function BornePage() {
   // ── Inactivité : retour automatique à l'accueil ──────────────────────────
   useEffect(() => {
     const activite = () => { derniereActivite.current = Date.now() }
+    // La frappe au clavier de l'appareil compte aussi comme une activité
     window.addEventListener('pointerdown', activite)
+    window.addEventListener('keydown', activite)
+    window.addEventListener('input', activite)
     const t = setInterval(() => {
       const delai = (config?.delai_inactivite ?? 60) * 1000
-      if (!['accueil', 'configuration', 'envoi'].includes(etape) && Date.now() - derniereActivite.current > delai) reinitialiser()
+      if (!['accueil', 'configuration', 'envoi'].includes(etape) && Date.now() - derniereActivite.current > delai) {
+        ;(document.activeElement as HTMLElement | null)?.blur?.()   // referme le clavier de l'appareil
+        reinitialiser()
+      }
     }, 1000)
-    return () => { window.removeEventListener('pointerdown', activite); clearInterval(t) }
+    return () => {
+      window.removeEventListener('pointerdown', activite)
+      window.removeEventListener('keydown', activite)
+      window.removeEventListener('input', activite)
+      clearInterval(t)
+    }
   }, [etape, config, reinitialiser])
 
   // ── Écrans finaux : compte à rebours puis retour à l'accueil ─────────────
@@ -145,19 +168,10 @@ export default function BornePage() {
     }
   }
 
-  // ── Saisie au clavier virtuel ────────────────────────────────────────────
-  function taper(c: string) {
-    const def = champ === 'motif_precision' ? { max: 255 } : CHAMPS.find((x) => x.cle === champ)!
-    setSaisie((s) => {
-      const v = s[champ] as string
-      if (v.length >= def.max) return s
-      if (c === ' ' && (v === '' || v.endsWith(' '))) return s
-      return { ...s, [champ]: v + c }
-    })
+  // ── Saisie au clavier de l'appareil ──────────────────────────────────────
+  function modifier(c: Champ, v: string) {
+    setSaisie((s) => ({ ...s, [c]: nettoyer(c, v) }))
     setErreur(null)
-  }
-  function effacer() {
-    setSaisie((s) => ({ ...s, [champ]: (s[champ] as string).slice(0, -1) }))
   }
 
   function validerChamp(c: Champ): string | null {
@@ -320,8 +334,11 @@ export default function BornePage() {
         {/* ── Précision obligatoire pour « Autre » ── */}
         {etape === 'precision' && (
           <Ecran titre={titreDemande} sousTitre="Veuillez préciser le motif" onPrecedent={precedent}>
-            <ChampAffiche libelle="Précision du motif" valeur={saisie.motif_precision} actif />
-            <ClavierVirtuel mode="adresse" onTouche={taper} onEffacer={effacer} />
+            <div className="max-w-5xl mx-auto w-full">
+              <ChampSaisie libelle="Précision du motif" nom="motif_precision" mode="adresse" max={255} actif
+                valeur={saisie.motif_precision} onChange={(v) => modifier('motif_precision', v)} onFocus={() => {}}
+                onValider={() => { const e = validerChamp('motif_precision'); if (e) setErreur(e); else { setErreur(null); setEtape('civilite') } }} />
+            </div>
             <BoutonSuivant onClick={() => { const e = validerChamp('motif_precision'); if (e) setErreur(e); else { setErreur(null); setEtape('civilite') } }} />
           </Ecran>
         )}
@@ -346,12 +363,11 @@ export default function BornePage() {
           <Ecran titre="Vos informations" sousTitre={`Étape ${CHAMPS.findIndex((c) => c.cle === champ) + 1} sur ${CHAMPS.length}`} onPrecedent={precedent}>
             <div className="grid grid-cols-2 gap-4 max-w-5xl mx-auto w-full mb-6">
               {CHAMPS.map((c) => (
-                <button key={c.cle} type="button" onClick={() => setChamp(c.cle)} className="text-left">
-                  <ChampAffiche libelle={c.libelle} valeur={saisie[c.cle] as string} actif={champ === c.cle} />
-                </button>
+                <ChampSaisie key={c.cle} libelle={c.libelle} nom={c.cle} mode={c.mode} max={c.max} actif={champ === c.cle}
+                  valeur={saisie[c.cle] as string} onChange={(v) => modifier(c.cle, v)} onFocus={() => setChamp(c.cle)}
+                  onValider={suivantChamp} dernier={c.cle === 'adresse'} />
               ))}
             </div>
-            <ClavierVirtuel mode={CHAMPS.find((c) => c.cle === champ)!.mode} onTouche={taper} onEffacer={effacer} />
             <BoutonSuivant libelle={champ === 'adresse' ? 'Vérifier mes informations' : 'Suivant'} onClick={suivantChamp} />
           </Ecran>
         )}
@@ -443,15 +459,38 @@ function Ecran({ titre, sousTitre, onPrecedent, children }: { titre: string; sou
   )
 }
 
-function ChampAffiche({ libelle, valeur, actif }: { libelle: string; valeur: string; actif: boolean }) {
+/**
+ * Champ de saisie standard : le toucher ouvre le clavier de l'appareil.
+ * Aucune mémorisation par le navigateur (données personnelles d'usagers successifs).
+ */
+function ChampSaisie({ libelle, nom, mode, max, valeur, actif, dernier = false, onChange, onFocus, onValider }: {
+  libelle: string; nom: string; mode: Mode; max: number; valeur: string; actif: boolean; dernier?: boolean
+  onChange: (v: string) => void; onFocus: () => void; onValider: () => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (actif && document.activeElement !== ref.current) ref.current?.focus() }, [actif])
   return (
-    <div className={cn('rounded-2xl border-4 bg-white px-6 py-4 mb-2', actif ? 'border-[#055f2d] shadow-lg' : 'border-gray-200')}>
-      <p className="text-base text-gray-500">{libelle}</p>
-      <p className="text-3xl font-bold min-h-[2.5rem] break-words">
-        {valeur || <span className="text-gray-300">—</span>}
-        {actif && <span className="inline-block w-0.5 h-8 bg-[#055f2d] ml-1 align-middle animate-pulse" />}
-      </p>
-    </div>
+    <label className={cn('block rounded-2xl border-4 bg-white px-6 py-4 mb-2 cursor-text', actif ? 'border-[#055f2d] shadow-lg' : 'border-gray-200')}>
+      <span className="block text-base text-gray-500">{libelle}</span>
+      <input
+        ref={ref}
+        name={`borne-${nom}`}
+        type={mode === 'telephone' ? 'tel' : 'text'}
+        inputMode={mode === 'telephone' ? 'tel' : 'text'}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize={mode === 'texte' ? 'words' : 'sentences'}
+        spellCheck={false}
+        enterKeyHint={dernier ? 'done' : 'next'}
+        maxLength={max}
+        value={valeur}
+        placeholder="—"
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onValider() } }}
+        className="w-full bg-transparent outline-none text-3xl font-bold min-h-[2.5rem] placeholder:text-gray-300"
+      />
+    </label>
   )
 }
 
