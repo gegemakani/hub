@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Guichet;
+
 use App\Models\DisponibiliteAgent as D;
 use App\Models\Preenregistrement as P;
 use Illuminate\Database\Query\Builder;
@@ -112,7 +114,7 @@ class StatistiquePreenregistrementService
                 ->leftJoin('guichets as g', 'g.id', '=', 'p.guichet_id')
                 ->selectRaw("coalesce(g.numero, 'Non affectée') AS guichet, count(*) AS total, count(*) FILTER (WHERE p.statut = 'traitee') AS traitees, {$minutes('p.created_at', 'p.prise_en_charge_at')} AS temps_prise_en_charge")
                 ->groupBy('g.numero')->orderBy('g.numero')
-                ->get()->map(fn ($r) => ['guichet' => $r->guichet, 'total' => (int) $r->total, 'traitees' => (int) $r->traitees, 'temps_prise_en_charge_min' => $r->temps_prise_en_charge !== null ? (float) $r->temps_prise_en_charge : null])->all(),
+                ->get()->map(fn ($r) => ['guichet' => $r->guichet === 'Non affectée' ? $r->guichet : Guichet::libellePublic($r->guichet), 'total' => (int) $r->total, 'traitees' => (int) $r->traitees, 'temps_prise_en_charge_min' => $r->temps_prise_en_charge !== null ? (float) $r->temps_prise_en_charge : null])->all(),
             'par_agent' => (clone $this->base($f))
                 ->join('utilisateurs as u', 'u.id', '=', 'p.traitee_par')
                 ->selectRaw("trim(concat(u.prenom, ' ', u.nom)) AS agent, count(*) AS traitees, {$minutes('p.prise_en_charge_at', 'p.traitee_at')} AS temps_traitement")

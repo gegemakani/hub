@@ -7,7 +7,7 @@ import { CheckCircle2, Coffee, Power, UserCheck, Loader2, Inbox } from 'lucide-r
 import { disponibiliteApi } from '@/lib/api'
 import { createEcho } from '@/lib/echo'
 import type { EtatDisponibilite, StatutDisponibilite } from '@/types'
-import { cn } from '@/lib/utils'
+import { cn, libelleGuichet } from '@/lib/utils'
 
 /**
  * V1.2 — Contrôle de disponibilité de l'agent de guichet.
@@ -112,7 +112,7 @@ export default function DisponibiliteAgent({ onDemandesChange }: { onDemandesCha
         ) : (
           <span className="font-semibold">Connexion perdue — rechargez la page</span>
         )}
-        {etat.guichet && <span className="ml-2 text-xs opacity-75">· Guichet {etat.guichet.numero}</span>}
+        {etat.guichet && <span className="ml-2 text-xs opacity-75">· {libelleGuichet(etat.guichet.numero)}</span>}
       </div>
 
       <div className="flex items-center gap-2 ml-auto">

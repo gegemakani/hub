@@ -9,7 +9,7 @@ import {
   ArrowLeft, CheckCircle, XCircle, Printer, Package,
   User, Car, Clock, AlertCircle, RotateCcw, Upload, FileText, Pencil,
 } from 'lucide-react'
-import { cn, formatDate, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS } from '@/lib/utils'
+import { cn, formatDate, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS, libelleGuichet } from '@/lib/utils'
 import type { Dossier, DoublonPermis } from '@/types'
 import DoublonsAlerte from '@/components/DoublonsAlerte'
 
@@ -323,7 +323,7 @@ export default function DossierDetailPage() {
             <div className="space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-gray-500">Guichet</span>
-                <span className="font-medium">{dossier.guichet?.numero}</span>
+                <span className="font-medium">{libelleGuichet(dossier.guichet?.numero)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Agent</span>

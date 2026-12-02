@@ -98,13 +98,13 @@ function isSpecialGuichet(guichet: string): boolean {
 
 /**
  * Libellé du badge :
- *   "Guichet 01" | "G03" → "3"    → affiché "Guichet 3"
+ *   "Guichet 01" | "G03" → "3"    → affiché "Guichet n°3"
  *   "Caisse" | "CAISSE"  → "Caisse"
  *   "Biométrie" | "BIO"  → "Biométrie"
  */
 function guichetBadgeLabel(guichet: string): string {
   if (!isSpecialGuichet(guichet)) {
-    return `Guichet ${parseInt(guichet.replace(/\D/g, ''), 10)}`
+    return `Guichet n°${parseInt(guichet.replace(/\D/g, ''), 10)}`
   }
   const n = normalizeG(guichet)
   if (n.includes('cais')) return 'Caisse'
@@ -114,13 +114,13 @@ function guichetBadgeLabel(guichet: string): string {
 
 /**
  * Destination pour TTS et ticker :
- *   numéroté   → "au guichet 3"
+ *   numéroté   → "au guichet numéro 3"
  *   Caisse     → "à la Caisse"
  *   Biométrie  → "à la Biométrie"
  */
 function guichetDestination(guichet: string): string {
   if (!isSpecialGuichet(guichet)) {
-    return `au guichet ${parseInt(guichet.replace(/\D/g, ''), 10)}`
+    return `au guichet numéro ${parseInt(guichet.replace(/\D/g, ''), 10)}`
   }
   const n = normalizeG(guichet)
   if (n.includes('cais')) return 'à la Caisse'

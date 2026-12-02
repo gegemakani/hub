@@ -66,7 +66,7 @@
                 <td class="label">Type de service</td>
                 <td>{{ $dossier->type_service_label }}</td>
                 <td class="label">Guichet</td>
-                <td>{{ $dossier->guichet->libelle }}</td>
+                <td>{{ $dossier->guichet ? \App\Models\Guichet::libellePublic($dossier->guichet->numero) : '' }}</td>
             </tr>
             <tr>
                 <td class="label">Agent saisisseur</td>

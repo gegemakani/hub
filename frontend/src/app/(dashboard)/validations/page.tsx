@@ -6,7 +6,7 @@ import api from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
 import { ClipboardCheck, Clock, CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatDateTime, TYPE_SERVICE_LABELS, lirePagination } from '@/lib/utils'
+import { formatDateTime, TYPE_SERVICE_LABELS, lirePagination, libelleGuichet } from '@/lib/utils'
 import type { Dossier, PaginatedResponse } from '@/types'
 
 export default function ValidationsPage() {
@@ -118,7 +118,7 @@ export default function ValidationsPage() {
                       <td className="px-4 py-3 text-gray-500 text-xs">
                         {TYPE_SERVICE_LABELS[d.type_service]}
                       </td>
-                      <td className="px-4 py-3 text-gray-500 text-xs">{d.guichet?.numero}</td>
+                      <td className="px-4 py-3 text-gray-500 text-xs">{libelleGuichet(d.guichet?.numero)}</td>
                       <td className="px-4 py-3 text-gray-500 text-xs">
                         {d.agent?.prenom} {d.agent?.nom}
                       </td>

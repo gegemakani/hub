@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('GuichetUtils (règles portées de /display/queue)', () {
     test('guichets numérotés', () {
-      expect(GuichetUtils.libelle('Guichet 04'), 'GUICHET 04');
-      expect(GuichetUtils.libelle('G4'), 'GUICHET 04');
+      expect(GuichetUtils.libelle('Guichet 04'), 'GUICHET N°4');
+      expect(GuichetUtils.libelle('G4'), 'GUICHET N°4');
       expect(GuichetUtils.destinationVocale('Guichet 04'), 'au guichet numéro 4');
       expect(GuichetUtils.couleur('Guichet 04'), GuichetUtils.palette[3]); // violet, comme le web
       expect(GuichetUtils.couleur('G09'), GuichetUtils.palette[0]); // cycle de 8

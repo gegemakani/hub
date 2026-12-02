@@ -11,7 +11,7 @@ import { createEcho } from '@/lib/echo'
 import { Modal } from '@/components/ui/Modal'
 import BarresHorizontales from '@/components/charts/BarresHorizontales'
 import ColonnesEmpilees from '@/components/charts/ColonnesEmpilees'
-import { cn, formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime, libelleGuichet } from '@/lib/utils'
 import { DISPO_COLORS, DISPO_LABELS } from '@/lib/preenregistrement'
 import type { AgentSupervision, GuichetSupervision, StatistiquesAccueil, SyntheseSupervision } from '@/types'
 
@@ -148,7 +148,7 @@ export default function SupervisionPage() {
                       <tr key={`${g.id}-${a?.id ?? 'vide'}`} className={cn(!g.actif && 'opacity-50')}>
                         {i === 0 && (
                           <td className="px-4 py-2 align-top" rowSpan={agents.length}>
-                            <p className="font-bold">{g.numero}</p>
+                            <p className="font-bold">{libelleGuichet(g.numero)}</p>
                             <p className="text-xs text-gray-500">{g.libelle}</p>
                             <p className="text-[11px] mt-1">
                               {g.type === 'information' ? <span className="text-sky-700 font-semibold">Réservé à l&apos;information</span>
@@ -289,7 +289,7 @@ function TableauDeBord({ guichets }: { guichets: GuichetSupervision[] }) {
         <div><label className="label">Type</label>
           <select value={filtres.type_demande} onChange={(e) => set('type_demande', e.target.value)} className="select w-full"><option value="">Tous</option><option value="nouveau">Nouveau</option><option value="duplicata">Duplicata</option></select></div>
         <div><label className="label">Guichet</label>
-          <select value={filtres.guichet_id} onChange={(e) => set('guichet_id', e.target.value)} className="select w-full"><option value="">Tous</option>{guichets.map((g) => <option key={g.id} value={g.id}>{g.numero}</option>)}</select></div>
+          <select value={filtres.guichet_id} onChange={(e) => set('guichet_id', e.target.value)} className="select w-full"><option value="">Tous</option>{guichets.map((g) => <option key={g.id} value={g.id}>{libelleGuichet(g.numero)}</option>)}</select></div>
         <div><label className="label">Agent</label>
           <select value={filtres.agent_id} onChange={(e) => set('agent_id', e.target.value)} className="select w-full"><option value="">Tous</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.nom_complet}</option>)}</select></div>
         <div><label className="label">Statut</label>

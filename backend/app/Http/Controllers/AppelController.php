@@ -86,7 +86,7 @@ class AppelController extends Controller
 
         return response()->json([
             'message' => $tempsReel
-                ? "Usager {$dossier->numero_dossier} appelé au guichet {$guichetLibelle}."
+                ? "Usager {$dossier->numero_dossier} appelé au ".Guichet::libellePublic($guichet?->numero ?? $guichetLibelle).'.'
                 : "Appel enregistré pour {$dossier->numero_dossier}. Service temps réel indisponible : l'écran l'affichera sous quelques secondes.",
             'temps_reel' => $tempsReel,
             'appel' => [

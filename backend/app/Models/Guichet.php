@@ -43,6 +43,32 @@ class Guichet extends Model
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /**
+     * Libellé affiché aux usagers et aux agents. Le code (G01…) reste
+     * l'identifiant technique en base.
+     *   « G07 » | « Guichet 07 » → « Guichet n°7 » ; CAISSE → « Caisse » ; BIO → « Biométrie ».
+     * Idempotent : « Guichet n°7 » → « Guichet n°7 ».
+     */
+    public static function libellePublic(?string $guichet): string
+    {
+        $g = trim((string) $guichet);
+        if ($g === '') {
+            return '';
+        }
+        if (preg_match('/\d+/', $g, $m)) {
+            return 'Guichet n°'.(int) $m[0];
+        }
+        $k = mb_strtolower(\Illuminate\Support\Str::ascii($g));
+        if (str_contains($k, 'cais')) {
+            return 'Caisse';
+        }
+        if (str_contains($k, 'bio')) {
+            return 'Biométrie';
+        }
+
+        return $g;
+    }
+
     public function getNombreEnAttenteAttribute(): int
     {
         return $this->dossiers()->where('statut', 'en_attente')->count();

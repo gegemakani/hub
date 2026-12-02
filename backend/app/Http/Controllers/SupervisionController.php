@@ -106,7 +106,7 @@ class SupervisionController extends Controller
                 'date' => $h->created_at?->toIso8601String(),
                 'ancien_statut' => $h->ancien_statut, 'nouveau_statut' => $h->nouveau_statut,
                 'origine' => $h->origine, 'motif' => $h->motif,
-                'auteur' => $h->auteur?->nom_complet, 'guichet' => $h->guichet?->numero,
+                'auteur' => $h->auteur?->nom_complet, 'guichet' => $h->guichet ? Guichet::libellePublic($h->guichet->numero) : null,
             ])]);
     }
 
@@ -147,7 +147,7 @@ class SupervisionController extends Controller
             ->ajouterFeuille('Par agent', ['Agent', 'Traitées', 'Traitement (min)'], array_map(fn ($r) => array_values($r), $s['par_agent']))
             ->ajouterFeuille('Demandes', ['Arrivée', 'Service', 'Type', 'Motif', 'Statut', 'Guichet', 'Affectée', 'Prise en charge', 'Traitée', 'Appels', 'Dossier', 'Agent'],
                 $stats->lignes($f)->map(fn ($r) => [
-                    (string) $r->created_at, $r->service, $r->type_demande, $r->motif_duplicata, $r->statut, $r->guichet,
+                    (string) $r->created_at, $r->service, $r->type_demande, $r->motif_duplicata, $r->statut, $r->guichet ? Guichet::libellePublic($r->guichet) : '',
                     (string) $r->affectee_at, (string) $r->prise_en_charge_at, (string) $r->traitee_at, $r->nb_appels, $r->numero_dossier, $r->agent,
                 ])->all())
             ->enregistrer($chemin);

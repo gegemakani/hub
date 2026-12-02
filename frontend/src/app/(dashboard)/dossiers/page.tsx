@@ -5,7 +5,7 @@ import Link from 'next/link'
 import api from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { Search, Plus, FileText, ChevronLeft, ChevronRight, Calendar, X } from 'lucide-react'
-import { cn, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS, lirePagination } from '@/lib/utils'
+import { cn, formatDateTime, TYPE_SERVICE_LABELS, STATUT_LABELS, STATUT_COLORS, lirePagination, libelleGuichet } from '@/lib/utils'
 import type { Dossier, PaginatedResponse, StatutDossier, TypeService } from '@/types'
 
 export default function DossiersPage() {
@@ -161,7 +161,7 @@ export default function DossiersPage() {
                         {TYPE_SERVICE_LABELS[d.type_service]}
                       </td>
                       <td className="px-4 py-3 text-gray-500 text-xs">
-                        {d.guichet?.numero}
+                        {libelleGuichet(d.guichet?.numero)}
                       </td>
                       <td className="px-4 py-3 text-gray-500 text-xs">
                         {d.agent?.prenom} {d.agent?.nom}
