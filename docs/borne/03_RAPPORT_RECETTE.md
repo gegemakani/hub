@@ -28,6 +28,8 @@
 
 Deux navigateurs réels : la borne (1920 × 1080, saisie au **clavier virtuel**) et un agent de guichet.
 
+> Mise à jour du 02/12/2026 : le clavier virtuel intégré à la page a été retiré à la demande de la DGTT. La borne utilise désormais le clavier de l'appareil, avec des champs de saisie standard. Le filtrage des caractères et la validation sont inchangés.
+
 | # | Contrôle | Résultat |
 |---|---|---|
 | 1 | Écran d'accueil : titre, sous-titre, trois grands boutons | ✅ |

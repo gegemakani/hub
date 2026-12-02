@@ -8,7 +8,13 @@
 2. Nouveau service **`scheduler`** (docker-compose) : expiration de la présence des agents et relance des affectations chaque minute. Vérifier : `docker compose logs scheduler`.
 3. **Guichets** (Administration → Guichets, colonne « Type (borne) ») : G01–G06 et G08–G12 « Enrôlement », G07 « Information », CAISSE et BIO « Hors borne » (valeurs posées par la migration, à contrôler).
 4. **Agents** : chaque guichetier doit être affecté à son guichet (Administration → Utilisateurs).
-5. **Borne** : Administration → Bornes d'accueil → « Créer la borne » → noter la clé (affichée une seule fois). Sur l'appareil tactile : navigateur en mode kiosque sur `https://<serveur>/borne` (ex. `chrome --kiosk https://<serveur>/borne`), saisir la clé. Accès caché aux réglages : 5 touches rapides sur l'emblème.
+5. **Borne** : Administration → Bornes d'accueil → « Créer la borne » → noter la clé (affichée une seule fois). Sur l'appareil tactile : navigateur en mode kiosque **et navigation privée** sur `https://<serveur>/borne`, puis saisir la clé. La navigation privée empêche le navigateur de proposer les saisies des usagers précédents, mais elle efface aussi la clé à chaque fermeture du navigateur. Pour une borne qui redémarre seule, préférez un profil dédié avec la saisie automatique désactivée. Accès caché aux réglages : 5 touches rapides sur l'emblème.
+   - **Clavier** : la borne utilise le **clavier de l'appareil** (pas de clavier intégré à la page). Il s'ouvre au toucher d'un champ.
+     - **Windows** : Paramètres → Heure et langue → Saisie → Clavier tactile → « Afficher le clavier tactile quand aucun clavier n'est connecté » (ou « Toujours »).
+     - **Ubuntu (GNOME)** : Paramètres → Accessibilité → Saisie → « Clavier visuel » activé.
+   - Exemple Windows : `msedge --kiosk https://<serveur>/borne --edge-kiosk-type=fullscreen --inprivate`.
+   - Exemple Ubuntu : `chromium --kiosk --incognito https://<serveur>/borne`.
+   - La touche « Entrée » (ou « Suivant ») du clavier passe au champ suivant.
 6. **TV** : réinstaller l'APK V1.2 (HTTPS, voir `docs/securite/03_HTTPS_WSS.md` § 6).
 7. Former les agents : « PASSER EN DISPONIBLE » est obligatoire à chaque prise de poste et après chaque traitement.
 
