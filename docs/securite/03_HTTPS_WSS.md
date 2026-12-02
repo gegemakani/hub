@@ -76,6 +76,21 @@ Le **certificat public** de l'autorité (`ca.crt`) est ensuite installé :
 - sur les postes des agents (magasin « Autorités de certification racines de confiance » de Windows, par GPO de préférence) ;
 - dans l'application TV : `dgtt_hub_tv/assets/certs/dgtt-ca.pem`, avant compilation (§ 6).
 
+#### Installation de `ca.crt` sur les postes et la borne
+
+Avant d'installer, vérifiez que l'**empreinte SHA-256** affichée par le script est identique à celle communiquée par l'administrateur.
+
+| Système | Commande | Navigateurs couverts |
+|---|---|---|
+| **Ubuntu** | `sudo bash installer-autorite-ubuntu.sh ca.crt` ([script](../../scripts/tls/installer-autorite-ubuntu.sh)) | système, Chrome, Chromium (deb et snap), Edge, Firefox (deb et snap) |
+| **Windows** | dans PowerShell en administrateur : `powershell -ExecutionPolicy Bypass -File installer-autorite-windows.ps1 -Fichier .\ca.crt` ([script](../../scripts/tls/installer-autorite-windows.ps1)) | Edge, Chrome, Firefox |
+| **Windows (manuel)** | double-clic sur `ca.crt` → Installer le certificat → **Ordinateur local** → « Placer tous les certificats dans le magasin suivant » → **Autorités de certification racines de confiance** | Edge, Chrome |
+| **Parc Windows** | GPO : Configuration ordinateur → Paramètres Windows → Paramètres de sécurité → Stratégies de clé publique → Autorités de certification racines de confiance → Importer | tous les postes du domaine |
+
+Pour retirer l'autorité, relancez le script avec `--retirer` (Ubuntu) ou `-Retirer` (Windows).
+
+Fermez ensuite **complètement** le navigateur, puis rouvrez `https://<serveur>/`.
+
 ### 4.2 Nom de domaine public : Let's Encrypt
 
 ```bash
