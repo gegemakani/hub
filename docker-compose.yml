@@ -157,7 +157,9 @@ services:
     image: nginx:stable-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
+      # HTTP_BIND : redirection HTTP → HTTPS (80 par défaut). Pour n'exposer QUE le
+      # port HTTPS, la limiter au serveur lui-même : HTTP_BIND=127.0.0.1:3080
+      - "${HTTP_BIND:-80}:80"
       - "${HTTPS_PORT:-443}:443"
     environment:
       SERVER_NAME:       ${SERVER_HOST}

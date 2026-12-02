@@ -44,7 +44,7 @@ Ces en-têtes sont ajoutés par la passerelle à **toutes** les réponses : inte
 | En-tête | Valeur |
 |---|---|
 | Strict-Transport-Security | `max-age=31536000` |
-| Content-Security-Policy | `default-src 'self'` ; scripts et styles `'self' 'unsafe-inline'` ; `connect-src 'self' wss://<hôte>` ; `object-src 'none'` ; `frame-ancestors 'none'` ; `base-uri 'self'` ; `form-action 'self'` |
+| Content-Security-Policy | `default-src 'self'` ; scripts et styles `'self' 'unsafe-inline'` ; `connect-src 'self' wss://<hôte:port>` ; `frame-src` et `object-src` : `'self' blob:` (aperçu et impression des titres générés dans le navigateur) ; `frame-ancestors 'none'` ; `base-uri 'self'` ; `form-action 'self'` |
 | X-Frame-Options | `DENY` |
 | X-Content-Type-Options | `nosniff` |
 | Referrer-Policy | `strict-origin-when-cross-origin` |
